@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Intel 缩肛调查 · 方法论与数据来源</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;700;900&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+    background: #050d14;
+    color: #e0e8f0;
+    min-height: 100vh;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#bgCanvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+.light-overlay {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background:
+        radial-gradient(ellipse 900px 500px at 25% 30%, rgba(100,180,255,0.06) 0%, transparent 60%),
+        radial-gradient(ellipse 700px 400px at 75% 70%, rgba(120,200,180,0.04) 0%, transparent 50%);
+}
+
+.container {
+    position: relative; z-index: 2;
+    max-width: 1200px; width: 92vw;
+    height: 88vh;
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 36px;
+    padding: 40px 30px;
+    align-items: stretch;
+    transition: transform 0.1s ease-out;
+}
+
+/* ============ 左侧 ============ */
+.left-col {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    justify-content: center;
+    align-self: center;
+    transform: translateY(10%);
+}
+
+.glass-card {
+    position: relative;
+    background: linear-gradient(145deg,
+        rgba(170, 220, 255, 0.08) 0%,
+        rgba(100, 180, 230, 0.04) 50%,
+        rgba(60, 140, 200, 0.02) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: 22px 26px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.06);
+    overflow: hidden;
+}
+.glass-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 40%;
+    background: linear-gradient(180deg, rgba(255,255,255,0.06), transparent);
+    border-radius: 16px 16px 0 0;
+    pointer-events: none;
+}
+
+.card-tag {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: #6cb4ee;
+    margin-bottom: 8px;
+    position: relative;
+    z-index: 1;
+}
+
+.card-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #eaf5ff;
+    margin-bottom: 10px;
+    position: relative;
+    z-index: 1;
+}
+
+.card-body {
+    font-size: 14px;
+    font-weight: 300;
+    line-height: 1.9;
+    color: rgba(200, 218, 240, 0.75);
+    position: relative;
+    z-index: 1;
+}
+.card-body .hl {
+    color: #6cb4ee;
+    font-weight: 500;
+}
+.card-body .num {
+    font-family: 'DM Mono', monospace;
+    color: #eaf5ff;
+    font-size: 18px;
+    font-weight: 500;
+}
+
+/* 词条卡片 — 小标签 */
+.tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+.tag-row .tag {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 10px;
+    background: rgba(108, 180, 238, 0.08);
+    border: 1px solid rgba(108, 180, 238, 0.12);
+    color: rgba(180, 215, 245, 0.6);
+}
+
+/* ============ 右侧：词频图 ============ */
+.right-col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    position: relative;
+}
+
+.freq-header {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin-bottom: 16px;
+}
+.freq-header h2 {
+    font-size: 22px;
+    font-weight: 700;
+    color: #eaf5ff;
+    letter-spacing: 2px;
+}
+.freq-header .sub {
+    font-size: 13px;
+    font-weight: 300;
+    color: rgba(200, 218, 240, 0.4);
+    letter-spacing: 1px;
+}
+
+.freq-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    overflow-y: auto;
+    padding-right: 6px;
+    flex: 1;
+}
+
+.freq-item {
+    display: grid;
+    grid-template-columns: 88px 1fr 42px;
+    align-items: center;
+    gap: 10px;
+    padding: 3px 0;
+    opacity: 0;
+    animation: fadeBar 0.5s ease forwards;
+}
+
+.freq-word {
+    font-size: 12.5px;
+    font-weight: 400;
+    color: rgba(200, 218, 240, 0.6);
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.freq-bar-bg {
+    height: 16px;
+    background: rgba(255, 255, 255, 0.025);
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+}
+
+.freq-bar {
+    height: 100%;
+    border-radius: 8px;
+    width: 100%;
+    background: linear-gradient(90deg, rgba(108, 180, 238, 0.25), rgba(108, 180, 238, 0.6));
+    transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+    position: relative;
+    transform-origin: left;
+    transform: scaleX(0);
+}
+.freq-bar.animated {
+    /* width set by JS */
+}
+.freq-bar::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 50%;
+    background: linear-gradient(180deg, rgba(255,255,255,0.12), transparent);
+    border-radius: 8px 8px 0 0;
+}
+
+/* Top 3 highlight */
+.freq-item:nth-child(-n+3) .freq-word { color: rgba(220, 240, 255, 0.85); font-weight: 500; }
+.freq-item:nth-child(-n+3) .freq-bar { background: linear-gradient(90deg, rgba(108, 180, 238, 0.5), rgba(108, 180, 238, 0.85)); }
+.freq-item:nth-child(-n+3) .freq-count { color: #7bc0f0; }
+
+.freq-count {
+    font-size: 12px;
+    font-weight: 400;
+    color: rgba(200, 218, 240, 0.35);
+    font-family: 'DM Mono', monospace;
+    text-align: left;
+}
+
+@keyframes fadeBar {
+    from { opacity: 0; transform: translateX(-6px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+/* Scrollbar */
+.freq-list::-webkit-scrollbar { width: 3px; }
+.freq-list::-webkit-scrollbar-track { background: transparent; }
+.freq-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.06); border-radius: 2px; }
+
+/* ============ Liquid 流体跟随 ============ */
+.liquid-glow {
+    position: absolute;
+    inset: 0;
+    border-radius: 16px;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+}
+
+/* ============ 分类标签（替代低频条纹） ============ */
+.freq-tags {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255,255,255,0.04);
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    opacity: 0;
+    animation: fadeBar 0.6s ease 0.6s forwards;
+}
+.tag-group {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+}
+.tag-group-label {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: rgba(200, 218, 240, 0.3);
+    letter-spacing: 1px;
+    min-width: 56px;
+    flex-shrink: 0;
+}
+.tag-group-item {
+    font-size: 11px;
+    padding: 2px 10px;
+    border-radius: 10px;
+    background: rgba(108, 180, 238, 0.06);
+    border: 1px solid rgba(108, 180, 238, 0.1);
+    color: rgba(180, 215, 245, 0.5);
+    transition: background 0.2s, color 0.2s;
+    cursor: default;
+}
+.tag-group-item:hover {
+    background: rgba(108, 180, 238, 0.12);
+    color: rgba(200, 225, 250, 0.8);
+}
+.tag-group-item .count {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: rgba(200, 218, 240, 0.2);
+    margin-left: 3px;
+}
+
+/* ============ 底部来源行 ============ */
+.source-line {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255,255,255,0.04);
+    font-size: 11px;
+    color: rgba(255,255,255,0.15);
+    letter-spacing: 1px;
+    line-height: 1.7;
+}
+.source-line .hl { color: rgba(108, 180, 238, 0.4); }
+
+/* ============ Responsive ============ */
+@media (max-width: 860px) {
+    .container { grid-template-columns: 1fr; padding: 20px 16px; gap: 16px; max-height: 96vh; }
+    .left-col { flex-direction: row; flex-wrap: wrap; }
+    .left-col .glass-card { flex: 1; min-width: 200px; }
+    .right-col { max-height: 55vh; }
+    .freq-header h2 { font-size: 18px; }
+    .freq-item { grid-template-columns: 60px 1fr 32px; gap: 6px; }
+    .freq-word { font-size: 11px; }
+    .freq-count { font-size: 10px; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<div class="light-overlay"></div>
+
+<div style="transform:scale(0.9);transform-origin:center center;width:100%;height:100%;display:flex;align-items:center;justify-content:center;">
+<div class="container">
+    <!-- 左侧：方法论 -->
+    <div class="left-col">
+        <div class="glass-card">
+            <div class="card-tag">Methodology</div>
+            <div class="card-title">调查方法</div>
+            <div class="card-body">
+                通过 <span class="hl">Python 爬虫</span> 从 <span class="hl">抖音</span>、<span class="hl">B站</span> 的视频评论区收集信息，<br>
+                共采集评论 <span class="num">490</span> + <span class="num">2170</span> 条，<br>
+                合计 <span class="num">2660</span> 条评论数据。
+            </div>
+            <div class="tag-row">
+                <span class="tag">Python爬虫</span>
+                <span class="tag">抖音评论区</span>
+                <span class="tag">B站评论区</span>
+            </div>
+        </div>
+
+        <div class="glass-card">
+            <div class="card-tag">Data Source</div>
+            <div class="card-title">数据来源</div>
+            <div class="card-body">
+                B站 UP主 <span class="hl">曲奇的sp分只有75</span> 视频<br>
+                「用了1年的i7-14700KF，现在缩肛了吗」<br>
+                「核心体质/内存控制器体质解析」<br>
+                评论区二次爬取与词频统计<br><br>
+                样本属性：已购买 Intel 13/14 代处理器用户<br>
+                数据时间：2025 年
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧：词频图 -->
+    <div class="right-col">
+        <div class="freq-header">
+            <h2>评论区高频词统计</h2>
+            <span class="sub">TOP 30</span>
+        </div>
+        <div class="freq-list" id="freqList"></div>
+        <div class="freq-tags" id="freqTags"></div>
+        <div class="source-line">
+            <span class="hl">*</span> 词频统计基于爬取评论的分词结果 · 已去除无意义停用词 · 同义词已合并
+        </div>
+    </div>
+</div>
+</div>
+
+<script>
+(function(){
+    var pageVisible = true;
+    document.addEventListener('visibilitychange', function() { pageVisible = !document.hidden; });
+    // ========== 词频数据 ==========
+    var freqData = [
+        { word: '缩肛', count: 36 },
+        { word: '电压', count: 33 },
+        { word: '售后', count: 32 },
+        { word: '超频', count: 32 },
+        { word: 'cpu', count: 29 },
+        { word: '蓝屏', count: 18 },
+        { word: 'sp', count: 18 },
+        { word: '主板', count: 16 },
+        { word: '默频', count: 15 },
+        { word: '体质', count: 14 },
+        { word: '问题', count: 13 },
+        { word: 'intel', count: 12 },
+        { word: '降压', count: 12 },
+        { word: '保修', count: 12 },
+        { word: '盒装', count: 12 },
+        { word: '更新bios', count: 11 },
+        { word: '频率', count: 11 },
+        { word: '换新', count: 10 },
+        { word: '游戏', count: 10 },
+        { word: '闪退', count: 10 },
+        { word: '死机', count: 9 },
+        { word: '散热', count: 9 },
+        { word: 'b760', count: 9 },
+        { word: '大核', count: 9 },
+        { word: '小核', count: 8 },
+        { word: 'r23', count: 8 },
+        { word: '申请', count: 8 },
+        { word: 'amd', count: 8 },
+        { word: '设置', count: 8 },
+    ];
+
+    // 找到"游戏"分割点
+    var gameIdx = -1;
+    for (var i = 0; i < freqData.length; i++) {
+        if (freqData[i].word === '游戏') { gameIdx = i; break; }
+    }
+
+    var maxCount = freqData[0].count;
+    var list = document.getElementById('freqList');
+
+    // 渲染条形图（游戏之前的词条）
+    for (var i = 0; i < gameIdx; i++) {
+        var item = freqData[i];
+        var row = document.createElement('div');
+        row.className = 'freq-item';
+        row.style.animationDelay = (i * 20) + 'ms';
+
+        var wordEl = document.createElement('span');
+        wordEl.className = 'freq-word';
+        wordEl.textContent = item.word;
+
+        var barBg = document.createElement('div');
+        barBg.className = 'freq-bar-bg';
+        var bar = document.createElement('div');
+        bar.className = 'freq-bar';
+        bar.dataset.pct = (item.count / maxCount);
+        barBg.appendChild(bar);
+
+        var countEl = document.createElement('span');
+        countEl.className = 'freq-count';
+        countEl.textContent = item.count;
+
+        row.appendChild(wordEl);
+        row.appendChild(barBg);
+        row.appendChild(countEl);
+        list.appendChild(row);
+    }
+
+    // 渲染分类标签（游戏及之后）
+    var tagsContainer = document.getElementById('freqTags');
+    var categories = [
+        { label: '游戏/崩溃', items: ['游戏', '闪退', '死机'] },
+        { label: '硬件', items: ['散热', 'b760', '大核', '小核'] },
+        { label: '其他', items: ['r23', '申请', 'amd', '设置'] },
+    ];
+
+    categories.forEach(function(cat) {
+        var group = document.createElement('div');
+        group.className = 'tag-group';
+
+        var label = document.createElement('span');
+        label.className = 'tag-group-label';
+        label.textContent = cat.label;
+
+        group.appendChild(label);
+
+        cat.items.forEach(function(word) {
+            var item = null;
+            for (var j = 0; j < freqData.length; j++) {
+                if (freqData[j].word === word) { item = freqData[j]; break; }
+            }
+            if (!item) return;
+
+            var tag = document.createElement('span');
+            tag.className = 'tag-group-item';
+            tag.innerHTML = word + ' <span class="count">' + item.count + '</span>';
+
+            group.appendChild(tag);
+        });
+
+        tagsContainer.appendChild(group);
+    });
+
+    // 入场动画：条形展开
+    function animateBars() {
+        var bars = document.querySelectorAll('.freq-bar');
+        bars.forEach(function(bar, i) {
+            setTimeout(function() {
+                bar.style.transform = 'scaleX(' + bar.dataset.pct + ')';
+            }, i * 20 + 200);
+        });
+    }
+
+    // ========== 背景光效 ==========
+    var canvas = document.getElementById('bgCanvas');
+    var ctx = canvas.getContext('2d');
+    var W, H;
+
+    function resize() { W = canvas.width = innerWidth; H = canvas.height = innerHeight; }
+    resize();
+    var resizeTimer;
+    addEventListener('resize', function() {
+        if (resizeTimer) cancelAnimationFrame(resizeTimer);
+        resizeTimer = requestAnimationFrame(resize);
+    });
+
+    var rays = [];
+    for (var i = 0; i < 5; i++) rays.push({
+        x: Math.random() * W, y: Math.random() * H * 0.4,
+        angle: (Math.random() - 0.5) * 0.3 - 0.1,
+        len: Math.random() * 400 + 250,
+        width: Math.random() * 80 + 40,
+        alpha: Math.random() * 0.015 + 0.006,
+        speed: (Math.random() - 0.5) * 0.0003,
+    });
+
+    function drawBg(_t) {
+        ctx.clearRect(0, 0, W, H);
+        var g = ctx.createLinearGradient(0, 0, W * 0.7, H);
+        g.addColorStop(0, '#060f1a'); g.addColorStop(0.5, '#0a181d'); g.addColorStop(1, '#060d15');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        // _t from rAF timestamp via tick()
+        for (var ri = 0; ri < rays.length; ri++) {
+            var r = rays[ri];
+            r.x += r.speed * 20;
+            if (r.x > W + 300) r.x = -300;
+            if (r.x < -300) r.x = W + 300;
+            r.angle += Math.sin(_t * 0.00008 + r.x * 0.005) * 0.0005;
+
+            var x1 = r.x, y1 = r.y;
+            var x2 = r.x + Math.cos(r.angle) * r.len, y2 = r.y + Math.sin(r.angle) * r.len;
+            var rg = ctx.createLinearGradient(x1, y1, x2, y2);
+            rg.addColorStop(0, 'rgba(130,200,235,' + (r.alpha * 2) + ')');
+            rg.addColorStop(0.3, 'rgba(100,180,215,' + r.alpha + ')');
+            rg.addColorStop(1, 'rgba(80,150,180,0)');
+
+            ctx.beginPath();
+            ctx.moveTo(x1 - r.width / 2, y1);
+            ctx.lineTo(x2 - r.width, y2);
+            ctx.lineTo(x2 + r.width, y2);
+            ctx.lineTo(x1 + r.width / 2, y1);
+            ctx.closePath();
+            ctx.fillStyle = rg;
+            ctx.fill();
+        }
+    }
+    function tick(now) {
+        if (!pageVisible) { requestAnimationFrame(tick); return; }
+        var _t = now || performance.now();
+        drawBg(_t);
+        anim(_t);
+        updateLiquid();
+        requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+
+    // ========== 3D 鼠标跟随 ==========
+    var container = document.querySelector('.container');
+    var mx = 0, my = 0, tx = 0, ty = 0;
+    var leftCol = document.querySelector('.left-col');
+    var rightCol = document.querySelector('.right-col');
+    // leftCol, rightCol cached here (used in anim())
+
+    addEventListener('mousemove', function(e) {
+        tx = (e.clientX / innerWidth) * 2 - 1;
+        ty = (e.clientY / innerHeight) * 2 - 1;
+    });
+    addEventListener('mouseleave', function() { tx = 0; ty = 0; });
+
+    function anim(_t) {
+        mx += (tx - mx) * 0.035;
+        my += (ty - my) * 0.035;
+        var ry = mx * 3;
+        var rx = -my * 2;
+        container.style.transform = 'perspective(1200px) rotateY(' + ry + 'deg) rotateX(' + rx + 'deg)';
+
+        // 左右列独立的 Z 偏移（保留左侧 translateY）
+        leftCol.style.transform = 'translateY(-8%) translateZ(' + (10 + mx * -5) + 'px)';
+        rightCol.style.transform = 'translateZ(' + (15 + mx * 5) + 'px)';
+
+    }
+
+    // 启动条形动画
+    setTimeout(animateBars, 300);
+
+    // ========== Liquid 流体跟随效果 ==========
+    var liquidCols = [];
+    if (window.matchMedia('(hover: hover)').matches) {
+        var colEls = document.querySelectorAll('.left-col, .right-col');
+        for (var ci = 0; ci < colEls.length; ci++) {
+            var col = colEls[ci];
+            var glow = document.createElement('div');
+            glow.className = 'liquid-glow';
+            col.style.position = 'relative';
+            col.appendChild(glow);
+
+            var state = { cx: 50, cy: 50, tx: 50, ty: 50, glow: glow };
+
+            col.addEventListener('mousemove', function(e) {
+                var r = col.getBoundingClientRect();
+                state.tx = (e.clientX - r.left) / r.width * 100;
+                state.ty = (e.clientY - r.top) / r.height * 100;
+            });
+
+            col.addEventListener('mouseenter', function(e) {
+                var r = col.getBoundingClientRect();
+                state.cx = state.tx = (e.clientX - r.left) / r.width * 100;
+                state.cy = state.ty = (e.clientY - r.top) / r.height * 100;
+                glow.style.opacity = '1';
+            });
+
+            col.addEventListener('mouseleave', function() {
+                glow.style.opacity = '0';
+            });
+
+            liquidCols.push(state);
+        }
+    }
+
+    // Liquid 更新函数（由 tick() 调用，无需独立 rAF）
+    function updateLiquid() {
+        for (var li = 0; li < liquidCols.length; li++) {
+            var s = liquidCols[li];
+            var dx = s.tx - s.cx, dy = s.ty - s.cy;
+            s.cx += dx * 0.045;
+            s.cy += dy * 0.045;
+            var sx = 1 + Math.abs(dx) * 0.008;
+            var sy = 1 + Math.abs(dy) * 0.008;
+            s.glow.style.background = 'radial-gradient(ellipse ' + (25 * sx) + '% ' + (25 * sy) + '% at ' + s.cx + '% ' + s.cy + '%, rgba(130,210,255,0.10) 0%, rgba(130,210,255,0.035) 35%, transparent 55%)';
+        }
+    }
+})();
+</script>
+</body>
+</html>

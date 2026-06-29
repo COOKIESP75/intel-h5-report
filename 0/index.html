@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>intel 13/14th处理器质量问题调查和人群追踪</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh; overflow: hidden; background: #050d14;
+  }
+
+  #bgCanvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .light-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    background:
+      radial-gradient(ellipse 1100px 600px at 20% 30%, rgba(100,200,255,0.07) 0%, transparent 70%),
+      radial-gradient(ellipse 800px 500px at 75% 60%, rgba(120,220,180,0.05) 0%, transparent 70%),
+      radial-gradient(ellipse 700px 400px at 30% 10%, rgba(180,220,255,0.04) 0%, transparent 60%);
+  }
+
+  .scene-3d {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    overflow: hidden;
+    perspective: 1800px;
+    perspective-origin: 50% 50%;
+  }
+
+  /* ================================================================
+     左侧：新闻级大标题（纯文字，黄金比例定位）
+     ================================================================ */
+  .headline {
+    position: absolute;
+    left: 7%;
+    top: 50%;
+    transform: translateY(-50%);
+    will-change: transform;
+    z-index: 6;
+    pointer-events: none;
+    max-width: 38vw;
+    transform-style: preserve-3d;
+  }
+
+  .headline-main {
+    font-size: clamp(30px, 3.6vw, 60px);
+    font-weight: 900;
+    line-height: 1.5;
+    color: #eaf5ff;
+    letter-spacing: 4px;
+    word-break: break-word;
+    transform-style: preserve-3d;
+    text-shadow:
+      0 2px 10px rgba(0,0,0,0.5),
+      0 0 70px rgba(150,210,255,0.18);
+  }
+
+  .char-3d {
+    display: inline-block;
+    transform-style: preserve-3d;
+    transition: transform 0.08s ease-out;
+    will-change: transform;
+  }
+
+  .quote-mark {
+    display: inline-block;
+    color: #6cb4ee;
+    text-shadow: 0 0 20px rgba(108,180,238,0.4);
+    transform-style: preserve-3d;
+  }
+
+  .headline-sub {
+    font-size: clamp(16px, 1.6vw, 26px);
+    font-weight: 300;
+    color: rgba(180,220,245,0.55);
+    letter-spacing: 5px;
+    line-height: 1.6;
+    margin-top: 28px;
+    transform-style: preserve-3d;
+  }
+
+  /* ================================================================
+     右侧：晶圆 3D 动画卡片
+     ================================================================ */
+  .wafer-card {
+    position: absolute;
+    right: 5%;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 6;
+    pointer-events: none;
+    transform-style: preserve-3d;
+    --color-p-green: #00ff55;
+    --color-e-blue: #00ccff;
+    --color-sys-pink: #ff00cc;
+  }
+
+  .wafer-card-inner {
+    transform-style: preserve-3d;
+    transform: scale(0.8);
+    transform-origin: center center;
+  }
+
+  .wafer-card .stage {
+    position: relative;
+    width: 600px;
+    height: 340px;
+    transform-style: preserve-3d;
+  }
+
+  .wafer-card .pcb {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background: #0a1f12;
+    border: 2px solid #144a26;
+    border-radius: 8px;
+    transform: translateZ(-20px);
+    box-shadow: 0 50px 100px rgba(0,0,0,0.8);
+  }
+
+  .wafer-card .die-wafer {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 560px;
+    height: 280px;
+    transform: translate(-50%, -50%);
+    transform-style: preserve-3d;
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: rgba(0,0,0,0.8);
+  }
+
+  .wafer-card .block-zone {
+    position: relative;
+    height: 100%;
+    transform-style: preserve-3d;
+    display: grid;
+    gap: 2px;
+  }
+  .wafer-card .zone-io {
+    width: 12%;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .wafer-card .io-cell {
+    background: rgba(255,170,0,0.1);
+    border: 1px solid rgba(255,170,0,0.3);
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+  .wafer-card .io-cell::after {
+    content: '';
+    position: absolute; top:0; left:0; width:100%; height:100%;
+    background: repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(255,170,0,0.1) 5px, rgba(255,170,0,0.1) 10px);
+  }
+
+  .wafer-card .zone-p-core {
+    width: 40%;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+  }
+  .wafer-card .p-core-block {
+    background: rgba(0,255,85,0.15);
+    border: 1px solid var(--color-p-green);
+    position: relative;
+    transform-style: preserve-3d;
+    box-shadow: inset 0 0 10px rgba(0,255,85,0.1);
+  }
+  .wafer-card .p-core-block::before {
+    content: 'P';
+    position: absolute; width:100%; height:100%;
+    display: flex; justify-content: center; align-items: center;
+    color: var(--color-p-green); font-size: 12px; font-weight: bold; opacity: 0.7;
+  }
+
+  .wafer-card .zone-e-core {
+    width: 30%;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+  }
+  .wafer-card .e-cluster-block {
+    background: rgba(0,204,255,0.15);
+    border: 1px solid var(--color-e-blue);
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 1px;
+    padding: 2px;
+  }
+  .wafer-card .mini-e-core {
+    border: 1px solid rgba(0,204,255,0.3);
+    background: rgba(0,204,255,0.1);
+  }
+
+  .wafer-card .zone-sys {
+    width: 18%;
+    background: rgba(255,0,204,0.1);
+    border: 1px solid var(--color-sys-pink);
+    position: relative;
+  }
+  .wafer-card .zone-sys::after {
+    content: '';
+    position: absolute; top:0; left:0; width:100%; height:100%;
+    background: repeating-linear-gradient(90deg, transparent, transparent 2px, rgba(255,0,204,0.1) 2px, rgba(255,0,204,0.1) 4px);
+  }
+
+  .wafer-card .ihs-glass {
+    position: absolute;
+    top: -10px; left: -10px; right: -10px; bottom: -10px;
+    border-radius: 4px;
+    transform: translateZ(60px);
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.5);
+    box-shadow: inset 0 0 30px rgba(255,255,255,0.05), 0 0 20px rgba(0,0,0,0.5);
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-end;
+    padding: 20px;
+    color: rgba(255,255,255,0.2);
+    font-weight: bold;
+    font-size: 14px;
+    letter-spacing: 2px;
+  }
+
+  @media (max-width: 1100px) {
+    .headline { max-width: 42vw; left: 5%; transform-style: preserve-3d; }
+    .headline-main { font-size: clamp(22px, 3vw, 40px); letter-spacing: 3px; transform-style: preserve-3d; }
+    .headline-sub { font-size: clamp(14px, 1.8vw, 22px); transform-style: preserve-3d; }
+    .wafer-card { right: 3%; }
+    .wafer-card-inner { transform: scale(0.6); }
+  }
+
+  /* ================================================================
+     移动竖屏布局
+     ================================================================ */
+  @media (max-width: 768px) {
+    body { overflow-y: auto; }
+
+    .scene-3d {
+      position: relative;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 20px 40px;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    .headline {
+      position: relative;
+      left: auto;
+      top: auto;
+      max-width: 100%;
+      width: 100%;
+      text-align: center;
+      margin-bottom: 30px;
+      pointer-events: auto;
+    }
+
+    .headline-main {
+      font-size: clamp(18px, 5.5vw, 32px);
+      letter-spacing: 2px;
+    }
+
+    .headline-sub {
+      font-size: clamp(13px, 3vw, 16px);
+      letter-spacing: 3px;
+      margin-top: 18px;
+    }
+
+    .wafer-card {
+      position: relative;
+      right: auto;
+      top: auto;
+      pointer-events: auto;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+
+    .wafer-card-inner {
+      transform: scale(0.7);
+      transform-origin: center center;
+    }
+
+    body::after { display: none !important; }
+  }
+
+  @media (max-width: 480px) {
+    .scene-3d { padding: 40px 12px 20px; }
+    .headline-main { font-size: clamp(15px, 5vw, 22px); letter-spacing: 1px; }
+    .wafer-card-inner { transform: scale(0.55); }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<div class="light-overlay"></div>
+
+<div class="scene-3d" id="scene3d">
+
+  <!-- 左侧新闻标题 -->
+  <div class="headline" id="headline">
+    <div class="headline-main">Intel 13/14代处理器质量问题调查与<br>售后追踪</div>
+  </div>
+
+  <!-- 右侧：晶圆 3D 动画卡片 -->
+  <div class="wafer-card" id="waferCard">
+    <div class="wafer-card-inner">
+      <div class="stage" id="main-stage">
+        <div class="pcb"></div>
+        <div class="die-wafer">
+          <div class="block-zone zone-io">
+            <div class="io-cell"></div><div class="io-cell"></div><div class="io-cell"></div>
+          </div>
+          <div class="block-zone zone-p-core">
+            <div class="p-core-block"></div><div class="p-core-block"></div>
+            <div class="p-core-block"></div><div class="p-core-block"></div>
+            <div class="p-core-block"></div><div class="p-core-block"></div>
+            <div class="p-core-block"></div><div class="p-core-block"></div>
+          </div>
+          <div class="block-zone zone-e-core">
+            <div class="e-cluster-block">
+              <div class="mini-e-core"></div><div class="mini-e-core"></div>
+              <div class="mini-e-core"></div><div class="mini-e-core"></div>
+            </div>
+            <div class="e-cluster-block">
+              <div class="mini-e-core"></div><div class="mini-e-core"></div>
+              <div class="mini-e-core"></div><div class="mini-e-core"></div>
+            </div>
+            <div class="e-cluster-block">
+              <div class="mini-e-core"></div><div class="mini-e-core"></div>
+              <div class="mini-e-core"></div><div class="mini-e-core"></div>
+            </div>
+            <div class="e-cluster-block" style="opacity:0.5;filter:grayscale(0.5)">
+              <div class="mini-e-core"></div><div class="mini-e-core"></div>
+              <div class="mini-e-core"></div><div class="mini-e-core"></div>
+            </div>
+          </div>
+          <div class="block-zone zone-sys"></div>
+        </div>
+        <div class="ihs-glass">INTEL 14700KF</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  (function() {
+    var pageVisible = true;
+    document.addEventListener('visibilitychange', function() {
+      pageVisible = !document.hidden;
+    });
+
+    // ============================================================
+    //  背景光线
+    // ============================================================
+    const bgCanvas = document.getElementById('bgCanvas');
+    const ctx = bgCanvas.getContext('2d');
+    let bw, bh;
+
+    function resizeBg() { bw = bgCanvas.width = innerWidth; bh = bgCanvas.height = innerHeight; }
+    resizeBg();
+    var resizeTimer;
+    addEventListener('resize', function() {
+      if (resizeTimer) cancelAnimationFrame(resizeTimer);
+      resizeTimer = requestAnimationFrame(resizeBg);
+    });
+
+    const rays = [];
+    for (let i = 0; i < 6; i++) rays.push({
+      x: Math.random() * bw, y: Math.random() * bh * 0.5,
+      angle: (Math.random() - 0.5) * 0.3 - 0.1,
+      len: Math.random() * 500 + 300,
+      width: Math.random() * 100 + 50,
+      alpha: Math.random() * 0.02 + 0.008,
+      speed: (Math.random() - 0.5) * 0.0004,
+    });
+
+    function drawBg(_t) {
+      ctx.clearRect(0, 0, bw, bh);
+      const g = ctx.createLinearGradient(0, 0, bw * 0.7, bh);
+      g.addColorStop(0, '#060f1a'); g.addColorStop(0.5, '#0a181d'); g.addColorStop(1, '#060d15');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, bw, bh);
+
+      var _dt = _t;
+      for (var ri = 0; ri < rays.length; ri++) {
+        var r = rays[ri];
+        r.x += r.speed * 20;
+        if (r.x > bw + 300) r.x = -300;
+        if (r.x < -300) r.x = bw + 300;
+        r.angle += Math.sin(_dt * 0.00008 + r.x * 0.005) * 0.0005;
+
+        const x1 = r.x, y1 = r.y;
+        const x2 = r.x + Math.cos(r.angle) * r.len, y2 = r.y + Math.sin(r.angle) * r.len;
+        const rg = ctx.createLinearGradient(x1, y1, x2, y2);
+        rg.addColorStop(0, `rgba(130,200,235,${r.alpha * 2})`);
+        rg.addColorStop(0.3, `rgba(100,180,215,${r.alpha})`);
+        rg.addColorStop(1, 'rgba(80,150,180,0)');
+
+        ctx.beginPath();
+        ctx.moveTo(x1 - r.width / 2, y1);
+        ctx.lineTo(x2 - r.width, y2);
+        ctx.lineTo(x2 + r.width, y2);
+        ctx.lineTo(x1 + r.width / 2, y1);
+        ctx.closePath();
+        ctx.fillStyle = rg;
+        ctx.fill();
+      }
+    }
+
+    // ============================================================
+    //  3D 透视鼠标跟随 — 字符级景深
+    // ============================================================
+    const hl = document.getElementById('headline');
+    const hlMain = document.querySelector('.headline-main');
+    let mx = 0, my = 0, tx = 0, ty = 0;
+
+    // 将主标题每个字符包裹为独立 3D 元素
+    const mainHTML = hlMain.innerHTML;
+    const parts = mainHTML.split('<br>');
+    hlMain.innerHTML = '';
+    const chars = [];
+    const quoteChars = ['"', '\u201C', '\u201D', '\uFF02'];
+    parts.forEach((part, partIdx) => {
+      if (partIdx > 0) {
+        const br = document.createElement('br');
+        br.style.display = 'inline-block';
+        hlMain.appendChild(br);
+        chars.push(null);
+      }
+      for (const ch of part) {
+        const span = document.createElement('span');
+        span.className = 'char-3d';
+        span.textContent = ch === ' ' ? '\u00A0' : ch;
+        if (quoteChars.includes(ch)) {
+          span.classList.add('quote-mark');
+          span.setAttribute('data-char', 'quote');
+        }
+        hlMain.appendChild(span);
+        chars.push(span);
+      }
+    });
+
+    addEventListener('mousemove', e => {
+      tx = (e.clientX / innerWidth) * 2 - 1;
+      ty = (e.clientY / innerHeight) * 2 - 1;
+    });
+    addEventListener('touchstart', e => {
+      const t = e.touches[0];
+      tx = (t.clientX / innerWidth) * 2 - 1;
+      ty = (t.clientY / innerHeight) * 2 - 1;
+    }, { passive: true });
+    addEventListener('touchmove', e => {
+      const t = e.touches[0];
+      tx = (t.clientX / innerWidth) * 2 - 1;
+      ty = (t.clientY / innerHeight) * 2 - 1;
+    }, { passive: true });
+    addEventListener('touchend', () => { /* 保持最后位置，不回弹 */ });
+
+    function anim(now) {
+      if (!pageVisible) { requestAnimationFrame(anim); return; }
+      var _t = now || performance.now();
+      drawBg(_t);
+      var _now = _t;
+      mx += (tx - mx) * 0.05;
+      my += (ty - my) * 0.05;
+
+      // 标题整体旋转（基础 rotateY + 鼠标偏移）
+      const rotY = 6 + mx * 7;
+      const rotX = -my * 4;
+      hl.style.transform = (innerWidth >= 768 ? 'translateY(-50%) ' : '') + `perspective(1800px) rotateY(${rotY}deg) rotateX(${rotX}deg)`;
+
+      // 字符级深度偏移 — 每个字符基于其在文字中的位置产生不同 Z 位移
+      const total = chars.length;
+      chars.forEach((el, i) => {
+        if (!el) return;
+        // 引号字符特殊处理
+        const isQuote = el.getAttribute('data-char') === 'quote';
+        // 计算字符在序列中的归一化位置（-1 ~ 1）
+        const pos = total <= 1 ? 0 : (i / (total - 1)) * 2 - 1;
+        // 中间字符凸起，两端凹陷：抛物线 Z 偏移 + 鼠标偏移
+        const waveZ = (1 - pos * pos) * 40;
+        // 鼠标位置带来的额外 Z 偏移（字符左右摇摆时前后移动）
+        const mouseZ = mx * pos * -15;
+        const tZ = waveZ + mouseZ;
+
+        // 每个字符独立旋转：根据位置偏移 Y 轴旋转
+        const charRotY = mx * pos * 6;
+        const charRotX = my * (1 - Math.abs(pos)) * -3;
+
+        let transform = `translateZ(${tZ}px) rotateY(${charRotY}deg) rotateX(${charRotX}deg)`;
+
+        // 引号加额外浮动效果
+        if (isQuote) {
+          const floatY = Math.sin(_now * 0.003 + i) * 3;
+          transform += ` translateY(${floatY}px)`;
+          el.style.color = '#6cb4ee';
+          el.style.textShadow = `0 0 ${15 + mx * 8}px rgba(108,180,238,0.5)`;
+        }
+
+        el.style.transform = transform;
+      });
+
+      // 晶圆卡片 3D 跟随
+      const wc = document.getElementById('waferCard');
+      if (wc) {
+        const wcRotY = -6 + mx * 8;
+        const wcRotX = -my * 5;
+        wc.style.transform = (innerWidth >= 768 ? 'translateY(-50%) ' : '') + `perspective(1800px) rotateY(${wcRotY}deg) rotateX(${wcRotX}deg)`;
+      }
+
+      requestAnimationFrame(anim);
+    }
+    anim();
+    addEventListener('mouseleave', () => { tx = 0; ty = 0; });
+
+    // ============================================================
+    //  晶圆 GSAP 动画
+    // ============================================================
+    if (typeof gsap !== 'undefined') {
+      // 入场：玻璃盖板
+      gsap.from("#main-stage .ihs-glass", {
+        opacity: 0, duration: 1.5, z: 200, ease: "power2.out", delay: 0.5
+      });
+      // 入场：晶圆展开
+      gsap.from("#main-stage .die-wafer", {
+        scale: 0.8, opacity: 0, duration: 1, ease: "back.out(1.2)"
+      }, "-=1.0");
+
+      // 持续悬浮摆动
+      gsap.to("#main-stage", { rotationX: 5, duration: 5, repeat: -1, yoyo: true, ease: "sine.inOut" });
+      gsap.fromTo("#main-stage", { rotationY: -8 }, { rotationY: 8, duration: 7, repeat: -1, yoyo: true, ease: "sine.inOut" });
+      gsap.to("#main-stage", { z: 20, duration: 6, repeat: -1, yoyo: true, ease: "sine.inOut" });
+
+      // P-Core 跳动
+      gsap.to("#main-stage .p-core-block", {
+        z: 15, boxShadow: "0 0 25px #00ff55", backgroundColor: "rgba(0,255,85,0.4)",
+        duration: 0.5, yoyo: true, repeat: -1, ease: "power2.inOut",
+        stagger: { amount: 0.8, grid: [2, 4], from: "center" }
+      });
+
+      // E-Core 跳动
+      gsap.to("#main-stage .e-cluster-block", {
+        z: 8, boxShadow: "0 0 15px #00ccff",
+        duration: 0.3, yoyo: true, repeat: -1, ease: "sine.inOut",
+        stagger: { amount: 1, from: "random" }
+      });
+    }
+
+  })();
+</script>
+</body>
+</html>

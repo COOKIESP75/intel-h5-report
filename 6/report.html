@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=no">
+<title>Intel 缩肛调查 — 数据简报</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  html, body { height: 100%; overflow: hidden; }
+
+  body {
+    font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+    background: #060f1a;
+    color: #eaf5ff;
+  }
+
+  /* 背景 Canvas */
+  #bgCanvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  .light-overlay {
+    position: fixed; inset: 0; pointer-events: none; z-index: 1;
+    background:
+      radial-gradient(ellipse 1100px 600px at 20% 30%, rgba(100,200,255,0.07) 0%, transparent 70%),
+      radial-gradient(ellipse 800px 500px at 75% 60%, rgba(120,220,180,0.05) 0%, transparent 70%),
+      radial-gradient(ellipse 700px 400px at 30% 10%, rgba(180,220,255,0.04) 0%, transparent 60%);
+  }
+
+  /* 容器 */
+  .report { position: relative; z-index: 2; height: 100vh; display: flex; padding: 0 40px; }
+  .report-body {
+    flex: 1; display: flex; align-items: center; gap: 2.5%; min-height: 0; padding: 20px 0;
+  }
+
+  /* ================================================================
+     左侧 — 大标题 (放大 ~35%)
+     ================================================================ */
+  .body-left {
+    flex: 0 0 38%; padding-left: 40px; position: relative;
+  }
+
+  .body-left::before {
+    content: ''; position: absolute; left: 0; top: 5%; height: 90%; width: 3px;
+    background: linear-gradient(180deg,
+      rgba(108,180,238,0.55) 0%, rgba(108,180,238,0.12) 60%, transparent 100%);
+  }
+
+  .text-quote {
+    font-size: clamp(70px, 5vw, 100px); line-height: 1; font-weight: 900;
+    color: rgba(108,180,238,0.07);
+    font-family: Georgia, serif; margin-bottom: -24px; letter-spacing: -5px;
+  }
+
+  .text-main {
+    font-size: clamp(18px, 2vw, 32px); font-weight: 350;
+    line-height: 2; color: rgba(234,245,255,0.92); letter-spacing: 1.8px;
+  }
+
+  .text-main strong {
+    font-weight: 600; color: rgba(108,180,238,0.85);
+  }
+
+  /* ================================================================
+     右侧 — 三张图片 (玻璃卡)
+     ================================================================ */
+  .body-right {
+    flex: 0 0 59.5%; height: 88%;
+    display: flex; flex-direction: column; gap: 12px; min-height: 0;
+  }
+
+  /* ---- 玻璃卡公用 ---- */
+  .glass-card {
+    position: relative; border-radius: 14px; overflow: hidden;
+    background-size: cover; background-position: center;
+    box-shadow: 0 20px 70px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.06);
+    transform-style: preserve-3d; will-change: transform; flex-shrink: 0;
+    cursor: pointer;
+    transition: box-shadow 0.4s ease, transform 0.15s ease;
+  }
+  .glass-card:hover {
+    box-shadow: 0 25px 90px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.1);
+  }
+
+  /* 液体玻璃边框 SVG 滤镜 */
+  .glass-surface {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit;
+    background: rgba(255,255,255,0.04);
+  }
+  .glass-border, .glass-border-2 {
+    filter: url(#liquidGlass);
+    will-change: filter, transform;
+  }
+
+  .glass-noise {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit;
+    opacity: 0.35;
+    background-image: repeating-conic-gradient(rgba(255,255,255,0.02) 0% 25%, transparent 0% 50%);
+    background-size: 3px 3px;
+  }
+
+  .glass-glow {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit;
+    background: linear-gradient(135deg,
+      rgba(255,255,255,0.06) 0%, transparent 40%,
+      rgba(255,255,255,0.03) 55%, transparent 100%);
+  }
+
+  .glass-border {
+    position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit;
+    padding: 1px;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+    box-shadow: 0 0 0 0.5px rgba(255,255,255,0.25) inset, 0 1px 3px rgba(255,255,255,0.12) inset;
+    background: linear-gradient(var(--border-angle, 135deg), rgba(255,255,255,0) 0%, rgba(255,255,255,0.08) 40%, rgba(255,255,255,0.15) 60%, rgba(255,255,255,0) 100%);
+  }
+
+  .glass-border-2 {
+    position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit;
+    padding: 1px;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+    box-shadow: 0 0 0 0.5px rgba(255,255,255,0.15) inset;
+    background: linear-gradient(var(--border-angle2, 135deg), rgba(255,255,255,0) 0%, rgba(255,255,255,0.04) 40%, rgba(255,255,255,0.08) 60%, rgba(255,255,255,0) 100%);
+    mix-blend-mode: overlay;
+  }
+
+  .glass-card .cap {
+    position: absolute; bottom: 0; left: 0; right: 0; z-index: 4;
+    padding: 24px 20px 14px;
+    background: linear-gradient(0deg, rgba(0,0,0,0.6) 0%, transparent 100%);
+    font-size: clamp(11px, 0.85vw, 13px); font-weight: 300;
+    color: rgba(234,245,255,0.75); letter-spacing: 1.5px;
+    transform-style: preserve-3d; will-change: transform;
+  }
+
+  .card-badge {
+    position: absolute; top: 14px; left: 14px; z-index: 4;
+    font-size: 10px; font-weight: 500;
+    color: rgba(108,180,238,0.7); letter-spacing: 1px;
+    padding: 4px 12px; border: 1px solid rgba(108,180,238,0.15);
+    border-radius: 6px; background: rgba(0,0,0,0.25);
+    backdrop-filter: blur(6px);
+    transform-style: preserve-3d; will-change: transform;
+  }
+
+  /* ---- 上方: QQ截图 (大宽幅) ---- */
+  .card-top {
+    width: 100%; flex: 1; min-height: 0;
+  }
+
+  /* ---- 下方: 两张并排 ---- */
+  .image-row {
+    display: flex; align-items: center; gap: 14px; flex-shrink: 0;
+    height: 44%;
+  }
+
+  .image-row .glass-card {
+    height: 100%; box-shadow: 0 12px 40px rgba(0,0,0,0.4);
+  }
+
+  .image-row .card-badge {
+    top: 10px; left: 10px; font-size: 9px; padding: 3px 10px;
+  }
+
+  .image-row .cap {
+    padding: 16px 14px 10px; font-size: clamp(10px, 0.7vw, 11px);
+  }
+
+  .card-sm { flex: 1; }
+  .card-lg { flex: 1.3; } /* 图二大 30% ≈ 原20% + 额外 */
+
+  .card-lg .cap {
+    background: linear-gradient(0deg, rgba(0,0,0,0.65) 0%, transparent 100%);
+  }
+
+  /* ================================================================
+     响应式
+     ================================================================ */
+  @media (max-width: 1100px) {
+    .report { padding: 0 24px; }
+    .body-left { flex-basis: 36%; padding-left: 24px; }
+    .body-right { flex-basis: 61.5%; }
+    .text-main { font-size: clamp(15px, 2.2vw, 22px); }
+  }
+
+  @media (max-width: 860px) {
+    .report { padding: 0 16px; }
+    .body-left { flex-basis: 34%; padding-left: 16px; }
+    .body-right { flex-basis: 64%; height: 82%; }
+    .text-quote { font-size: 48px; margin-bottom: -14px; }
+    .text-main { font-size: 13px; line-height: 1.7; letter-spacing: 1px; }
+  }
+
+  @media (max-width: 700px) {
+    .report-body { flex-direction: column; gap: 12px; padding: 10px 0; }
+    .body-left { flex: none; width: 100%; padding-left: 14px; }
+    .body-left::before { height: 70%; top: 15%; }
+    .text-main { font-size: 12px; }
+    .body-right { flex: none; width: 100%; height: 55vh; gap: 8px; }
+    .image-row { height: 40%; gap: 8px; }
+  }
+
+  @media (max-width: 480px) {
+    .report { padding: 0 10px; }
+    .glass-card { border-radius: 10px; }
+    .glass-card .cap { font-size: 9px; padding: 12px 10px 8px; }
+    .card-badge { font-size: 8px; top: 8px; left: 8px; padding: 2px 8px; }
+    .text-main { font-size: 11px; }
+    .image-row .cap { font-size: 8px; padding: 10px 8px 6px; }
+    .image-row .card-badge { font-size: 8px; top: 6px; left: 6px; padding: 2px 7px; }
+  }
+
+  /* ================================================================
+     进入动画
+     ================================================================ */
+  .body-left { opacity: 0; animation: slideInL 0.9s cubic-bezier(0.23,1,0.32,1) forwards; animation-delay: 0.1s; }
+  .body-right { opacity: 0; animation: fadeIn 1s ease forwards; animation-delay: 0.2s; }
+  .card-sm     { opacity: 0; animation: fadeIn 0.8s ease forwards; animation-delay: 0.45s; }
+  .card-lg     { opacity: 0; animation: fadeIn 0.8s ease forwards; animation-delay: 0.55s; }
+
+  @keyframes fadeIn { to { opacity: 1; } }
+  @keyframes slideInL {
+    0% { opacity: 0; transform: translateX(-40px); }
+    100% { opacity: 1; transform: translateX(0); }
+  }
+
+  /* 无障碍：尊重用户运动偏好 */
+  @media (prefers-reduced-motion: reduce) {
+    .body-left, .body-right, .card-sm, .card-lg { opacity: 1; animation: none; }
+    .glass-card { transition: none; }
+    .glass-border, .glass-border-2 { filter: none; }
+    #bgCanvas { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<div class="light-overlay"></div>
+
+<!-- 液体玻璃 SVG 滤镜 -->
+<svg style="position:fixed;width:0;height:0;z-index:0;" aria-hidden="true">
+  <defs>
+    <filter id="liquidGlass" x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="3" seed="5" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="6" xChannelSelector="R" yChannelSelector="G" result="warped" />
+      <!-- Chromatic aberration layer -->
+      <feOffset in="warped" dx="1.5" dy="0.5" result="redShift" />
+      <feOffset in="warped" dx="-1.5" dy="-0.5" result="blueShift" />
+      <feColorMatrix in="redShift" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="redOnly" />
+      <feColorMatrix in="blueShift" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="blueOnly" />
+      <feBlend in="redOnly" in2="warped" mode="screen" result="withRed" />
+      <feBlend in="blueOnly" in2="withRed" mode="screen" result="final" />
+      <feMerge>
+        <feMergeNode in="final" />
+      </feMerge>
+    </filter>
+  </defs>
+</svg>
+
+<div class="report">
+  <main class="report-body">
+
+    <!-- ============================================================
+         左侧：大标题 (放大 35%)
+         ============================================================ -->
+    <section class="body-left">
+      <div class="text-quote">"</div>
+      <p class="text-main">
+        由于我之前只接触过已经<strong>「缩肛」</strong>的处理器，
+        无法判断缩肛在 <strong>Intel</strong> 用户中的真实发生比例。
+        因此，我在社交媒体上发布了相关视频，吸引玩家参与讨论，
+        并从评论区中收集数据。
+      </p>
+    </section>
+
+    <!-- ============================================================
+         右侧：三张图片
+         ============================================================ -->
+    <section class="body-right">
+
+      <!-- 上：QQ截图（聊天记录，占大部分空间） -->
+      <figure class="glass-card card-top" id="cardQq" style="background-image: url('QQ截图20260509222619.png')" role="img" aria-label="QQ聊天记录截图 — 玩家讨论Intel缩肛问题">
+        <div class="glass-surface"></div>
+        <div class="glass-noise"></div>
+        <div class="glass-glow"></div>
+        <div class="glass-border"></div>
+        <div class="glass-border-2"></div>
+        <span class="card-badge">聊天记录</span>
+        <figcaption class="cap">线上玩家讨论与反馈记录</figcaption>
+      </figure>
+
+      <!-- 下：两张并排 -->
+      <div class="image-row">
+        <figure class="glass-card card-sm" id="cardA" style="background-image: url('img1_web.jpg')" role="img" aria-label="社交媒体评论区截图 — 玩家反馈收集">
+          <div class="glass-surface"></div>
+          <div class="glass-noise"></div>
+          <div class="glass-glow"></div>
+          <div class="glass-border"></div>
+          <div class="glass-border-2"></div>
+          <span class="card-badge">图 01</span>
+          <figcaption class="cap">社交媒体评论区玩家反馈收集</figcaption>
+        </figure>
+
+        <figure class="glass-card card-lg" id="cardB" style="background-image: url('img2_web.jpg')" role="img" aria-label="数据整理统计图表">
+          <div class="glass-surface"></div>
+          <div class="glass-noise"></div>
+          <div class="glass-glow"></div>
+          <div class="glass-border"></div>
+          <div class="glass-border-2"></div>
+          <span class="card-badge">图 02</span>
+          <figcaption class="cap">评论区数据整理与统计</figcaption>
+        </figure>
+      </div>
+
+    </section>
+
+  </main>
+</div>
+
+<script>
+(function() {
+  'use strict';
+  var pageVisible = true;
+
+  var pageVisible = true;
+  document.addEventListener('visibilitychange', function() {
+    pageVisible = !document.hidden;
+  });
+  // 背景 Canvas
+  const bgCanvas = document.getElementById('bgCanvas');
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let animId = null;
+  const ctx = bgCanvas.getContext('2d');
+  let bw, bh;
+
+  function resizeBg() { bw = bgCanvas.width = innerWidth; bh = bgCanvas.height = innerHeight; }
+  resizeBg();
+  var resizeTimer;
+  addEventListener('resize', function() {
+    if (resizeTimer) cancelAnimationFrame(resizeTimer);
+    resizeTimer = requestAnimationFrame(resizeBg);
+  });
+
+  const rays = [];
+  for (let i = 0; i < 6; i++) rays.push({
+    x: Math.random() * bw, y: Math.random() * bh * 0.5,
+    angle: (Math.random() - 0.5) * 0.3 - 0.1,
+    len: Math.random() * 500 + 300,
+    width: Math.random() * 100 + 50,
+    alpha: Math.random() * 0.02 + 0.008,
+    speed: (Math.random() - 0.5) * 0.0004,
+  });
+
+  function drawBg(_t) {
+    ctx.clearRect(0, 0, bw, bh);
+    const g = ctx.createLinearGradient(0, 0, bw * 0.7, bh);
+    g.addColorStop(0, '#060f1a'); g.addColorStop(0.5, '#0a181d'); g.addColorStop(1, '#060d15');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, bw, bh);
+
+    var _dt = _t;
+    for (var ri = 0; ri < rays.length; ri++) {
+      var r = rays[ri];
+      r.x += r.speed * 20;
+      if (r.x > bw + 300) r.x = -300;
+      if (r.x < -300) r.x = bw + 300;
+      r.angle += Math.sin(_dt * 0.00008 + r.x * 0.005) * 0.0005;
+
+      const x1 = r.x, y1 = r.y;
+      const x2 = r.x + Math.cos(r.angle) * r.len, y2 = r.y + Math.sin(r.angle) * r.len;
+      const rg = ctx.createLinearGradient(x1, y1, x2, y2);
+      rg.addColorStop(0, `rgba(130,200,235,${r.alpha * 2})`);
+      rg.addColorStop(0.3, `rgba(100,180,215,${r.alpha})`);
+      rg.addColorStop(1, 'rgba(80,150,180,0)');
+
+      ctx.beginPath();
+      ctx.moveTo(x1 - r.width / 2, y1);
+      ctx.lineTo(x2 - r.width, y2);
+      ctx.lineTo(x2 + r.width, y2);
+      ctx.lineTo(x1 + r.width / 2, y1);
+      ctx.closePath();
+      ctx.fillStyle = rg;
+      ctx.fill();
+    }
+  }
+
+  // 3D 透视鼠标跟随 (仅在不减少动画时启用)
+  if (!prefersReduced) {
+    const cards = document.querySelectorAll('.glass-card');
+    const liquidTurb = document.querySelector('#liquidGlass feTurbulence');
+    let mx = 0, my = 0, tx = 0, ty = 0;
+
+    function onMove(clientX, clientY) {
+      tx = (clientX / innerWidth) * 2 - 1;
+      ty = (clientY / innerHeight) * 2 - 1;
+    }
+
+    addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+    addEventListener('touchmove', e => {
+      const t = e.touches[0];
+      if (t) onMove(t.clientX, t.clientY);
+    }, { passive: true });
+    addEventListener('touchend', () => { tx = 0; ty = 0; });
+    addEventListener('mouseleave', () => { tx = 0; ty = 0; });
+
+    function tick(now) {
+      if (!pageVisible) { requestAnimationFrame(tick); return; }
+      var _t = now || performance.now();
+      drawBg(_t);
+      mx += (tx - mx) * 0.05;
+      my += (ty - my) * 0.05;
+
+      var t = _t;
+      const breath = Math.sin(t * 0.0005) * 0.6;
+      const breath2 = Math.sin(t * 0.0003 + 1) * 0.5;
+
+      cards.forEach((card, idx) => {
+        const side = idx === 0 ? 0 : (idx === 1 ? -0.6 : 0.6);
+        const cRotY = mx * 4.5 + side + breath * 0.3;
+        const cRotX = -my * 3.5 + breath2 * 0.2;
+        const cLift = -(mx * mx + my * my) * 1.5;
+        card.style.transform = 'perspective(1200px) rotateY(' + Math.round(cRotY * 10) / 10 + 'deg) rotateX(' + Math.round(cRotX * 10) / 10 + 'deg) translateY(' + Math.round(cLift * 10) / 10 + 'px)';
+
+        const cap = card.querySelector('.cap');
+        const badge = card.querySelector('.card-badge');
+        if (cap) cap.style.transform = 'translateZ(-2px) translateX(' + Math.round(-mx * 10) / 10 + 'px) translateY(' + Math.round(my * 10) / 10 + 'px)';
+        if (badge) badge.style.transform = 'translateZ(6px) translateX(' + Math.round(mx * 1.2 * 10) / 10 + 'px) translateY(' + Math.round(-my * 1.2 * 10) / 10 + 'px)';
+
+        // 液体玻璃边框 — 动态渐变跟随鼠标
+        const border1 = card.querySelector('.glass-border');
+        const border2 = card.querySelector('.glass-border-2');
+        const angle = 135 + mx * 20 + my * 15;
+        const angle2 = 135 - mx * 15 + my * 20;
+        if (border1) border1.style.setProperty('--border-angle', Math.round(angle * 10) / 10 + 'deg');
+        if (border2) border2.style.setProperty('--border-angle2', Math.round(angle2 * 10) / 10 + 'deg');
+      });
+
+      // 液体流动动画
+      if (liquidTurb) {
+        const freq = 0.015 + Math.sin(t * 0.0004) * 0.008;
+        liquidTurb.setAttribute('baseFrequency', freq);
+      }
+
+      requestAnimationFrame(tick);
+    }
+    tick();
+  }
+
+})();
+</script>
+
+</body>
+</html>

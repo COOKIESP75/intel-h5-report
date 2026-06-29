@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>售后维权 · 词云分析</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;600;700;800;900&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+
+        body{
+            width:100vw;height:100vh;overflow:hidden;clip-path:inset(0);will-change:transform;
+            font-family:'Nunito',sans-serif;
+            -webkit-font-smoothing:antialiased;
+            background:#0a0808;
+            position:relative;cursor:default;
+        }
+
+        /* ═══ 背景微光 — 维权暖色调 ═══ */
+        .bg-glow{position:fixed;border-radius:50%;pointer-events:none;z-index:0;filter:blur(120px);opacity:.18}
+        .glow1{width:600px;height:600px;top:-200px;left:-100px;background:radial-gradient(circle,rgba(198,40,40,.40),transparent)}
+        .glow2{width:500px;height:500px;bottom:-150px;right:-80px;background:radial-gradient(circle,rgba(230,100,30,.35),transparent)}
+        .glow3{width:400px;height:400px;top:40%;left:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(212,172,13,.25),transparent)}
+
+        /* ═══ 网格线 ═══ */
+        .grid{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.04;
+              background-image:linear-gradient(rgba(255,255,255,.3) 1px,transparent 1px),
+                               linear-gradient(90deg,rgba(255,255,255,.3) 1px,transparent 1px);
+              background-size:60px 60px}
+
+        /* ═══ 装饰球 ═══ */
+        .orb{position:absolute;border-radius:50%;pointer-events:none;z-index:4;will-change:transform}
+        .orb::after{content:'';position:absolute;top:12%;left:18%;width:35%;height:28%;border-radius:50%;background:rgba(255,255,255,.18);filter:blur(4px)}
+
+        .o-glass{background:radial-gradient(ellipse at 32% 28%,rgba(255,255,255,.12),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.10);box-shadow:0 6px 24px rgba(0,0,0,.30),inset 0 -3px 10px rgba(0,0,0,.20)}
+        .o-sky{background:radial-gradient(ellipse at 32% 28%,rgba(198,40,40,.22),rgba(198,40,40,.04));border:1px solid rgba(198,40,40,.16);box-shadow:0 6px 24px rgba(198,40,40,.06)}
+        .o-mint{background:radial-gradient(ellipse at 32% 28%,rgba(230,126,34,.20),rgba(230,126,34,.04));border:1px solid rgba(230,126,34,.14);box-shadow:0 6px 24px rgba(230,126,34,.05)}
+        .o-coral{background:radial-gradient(ellipse at 32% 28%,rgba(230,80,50,.20),rgba(230,80,50,.04));border:1px solid rgba(230,80,50,.14);box-shadow:0 6px 24px rgba(230,80,50,.05)}
+        .o-teal{background:radial-gradient(ellipse at 32% 28%,rgba(212,172,13,.22),rgba(212,172,13,.04));border:1px solid rgba(212,172,13,.16);box-shadow:0 6px 24px rgba(212,172,13,.06)}
+        .o-lav{background:radial-gradient(ellipse at 32% 28%,rgba(200,70,120,.20),rgba(200,70,120,.04));border:1px solid rgba(200,70,120,.14);box-shadow:0 6px 24px rgba(200,70,120,.05)}
+        .o-sun{background:radial-gradient(ellipse at 32% 28%,rgba(240,180,40,.18),rgba(240,180,40,.03));border:1px solid rgba(240,180,40,.14);box-shadow:0 6px 24px rgba(240,180,40,.05)}
+        .o-rose{background:radial-gradient(ellipse at 32% 28%,rgba(220,50,80,.18),rgba(220,50,80,.03));border:1px solid rgba(220,50,80,.12);box-shadow:0 6px 24px rgba(220,50,80,.05)}
+
+        /* ═══ 上升粒子 ═══ */
+        .bub{position:fixed;border-radius:50%;pointer-events:none;z-index:3;
+             background:radial-gradient(ellipse at 30% 25%,rgba(255,255,255,.18),rgba(255,255,255,.02));
+             border:1px solid rgba(255,255,255,.06);animation:rise linear infinite}
+        @keyframes rise{
+            0%{transform:translateY(0) translateX(0) scale(1);opacity:0}
+            6%{opacity:.35}
+            86%{opacity:.10}
+            100%{transform:translateY(-100vh) translateX(var(--dx,20px)) scale(.45);opacity:0}
+        }
+
+        /* ═══ 光标光晕 ═══ */
+        .glow{position:fixed;width:360px;height:360px;border-radius:50%;
+              background:radial-gradient(circle,rgba(255,255,255,.04) 0%,transparent 55%);
+              pointer-events:none;z-index:5;transform:translate(-50%,-50%);
+              will-change:left,top;transition:opacity .4s}
+
+        /* ═══ 拖拽线画布 ═══ */
+        #tethers{position:fixed;inset:0;z-index:9;pointer-events:none}
+
+
+        /* ═══ 右侧标注 — 浮动大字 ═══ */
+        .right-cap{position:absolute;z-index:15;pointer-events:none;
+                   font-family:'Nunito',sans-serif;text-align:center}
+        .right-cap .rc-main{font-size:clamp(32px,5.5vw,84px);font-weight:900;line-height:1.15;
+                            letter-spacing:10px;
+                            background:linear-gradient(135deg,#ffcdd2 10%,#e53935 90%);
+                            -webkit-background-clip:text;background-clip:text;
+                            -webkit-text-fill-color:transparent}
+
+        /* ═══ 卡片基础 ═══ */
+        .card{contain:layout style;position:absolute;border-radius:20px;border:1.5px solid;
+              will-change:transform;z-index:10;
+              opacity:0;transition:opacity .55s ease}
+        .card::before{content:'';position:absolute;top:0;left:0;right:0;height:46%;
+              border-radius:18px 18px 0 0;
+              background:linear-gradient(180deg,rgba(255,255,255,.06),transparent);
+              pointer-events:none}
+
+        /* ═══ 8 种卡片色 — 维权暖色调 ═══ */
+        .t-sky{background:rgba(198,40,40,.08);border-color:rgba(198,40,40,.25);
+               box-shadow:0 8px 32px rgba(198,40,40,.06),inset 0 1px 0 rgba(255,255,255,.06);color:#ef9a9a}
+        .t-mint{background:rgba(230,126,34,.07);border-color:rgba(230,126,34,.22);
+                box-shadow:0 8px 32px rgba(230,126,34,.05),inset 0 1px 0 rgba(255,255,255,.06);color:#ffcc80}
+        .t-coral{background:rgba(230,80,50,.07);border-color:rgba(230,80,50,.22);
+                 box-shadow:0 8px 32px rgba(230,80,50,.05),inset 0 1px 0 rgba(255,255,255,.06);color:#ffab91}
+        .t-teal{background:rgba(212,172,13,.08);border-color:rgba(212,172,13,.25);
+                box-shadow:0 8px 32px rgba(212,172,13,.08),inset 0 1px 0 rgba(255,255,255,.06);color:#ffe082}
+        .t-lav{background:rgba(200,70,120,.07);border-color:rgba(200,70,120,.22);
+               box-shadow:0 8px 32px rgba(200,70,120,.05),inset 0 1px 0 rgba(255,255,255,.06);color:#f48fb1}
+        .t-sun{background:rgba(240,180,40,.08);border-color:rgba(240,180,40,.25);
+               box-shadow:0 8px 32px rgba(240,180,40,.05),inset 0 1px 0 rgba(255,255,255,.06);color:#ffe082}
+        .t-rose{background:rgba(220,50,80,.06);border-color:rgba(220,50,80,.20);
+                box-shadow:0 8px 32px rgba(220,50,80,.05),inset 0 1px 0 rgba(255,255,255,.06);color:#ef9a9a}
+        .t-amber{background:rgba(230,100,30,.07);border-color:rgba(230,100,30,.22);
+                 box-shadow:0 8px 32px rgba(230,100,30,.05),inset 0 1px 0 rgba(255,255,255,.06);color:#ffcc80}
+
+        /* 峰值呼吸 — 金色 */
+        .peak{border-width:2px;animation:pop 3s ease-in-out 1.2s infinite}
+        @keyframes pop{
+            0%,100%{box-shadow:0 8px 32px rgba(212,172,13,.08),inset 0 1px 0 rgba(255,255,255,.06)}
+            50%{box-shadow:0 8px 48px rgba(212,172,13,.22),inset 0 1px 0 rgba(255,255,255,.06),0 0 28px rgba(212,172,13,.10)}
+        }
+
+        /* ═══ 卡片内容 ═══ */
+        .c-title{padding:28px 44px}
+        .c-title .tag{font-size:12px;font-weight:700;letter-spacing:3px;text-transform:uppercase;opacity:.65;margin-bottom:3px}
+        .c-title .name{font-size:48px;font-weight:900;letter-spacing:-1.5px;line-height:1;margin-bottom:6px}
+        .c-title .desc{font-size:14px;font-weight:400;opacity:.45}
+
+        .c-freq{text-align:center;padding:22px 30px}
+        .c-freq .lbl{font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;opacity:.55;margin-bottom:6px}
+        .c-freq .hz{font-family:'DM Mono',monospace;font-size:36px;font-weight:500;line-height:1;letter-spacing:-1px}
+        .c-freq .u{font-family:'DM Mono',monospace;font-size:13px;font-weight:400;opacity:.45;letter-spacing:1px}
+        .c-freq .v{font-family:'DM Mono',monospace;font-size:14px;font-weight:400;opacity:.50;margin-top:6px}
+        .peak .hz{font-size:42px}
+
+        .c-freq.freq-main{padding:40px 56px}
+        .c-freq.freq-main .lbl{font-size:14px;margin-bottom:8px}
+        .c-freq.freq-main .hz{font-size:54px}
+        .c-freq.freq-main .u{font-size:16px}
+        .c-freq.freq-main .v{font-size:18px;margin-top:8px}
+        .freq-main.peak .hz{font-size:60px}
+
+        .c-cond{padding:18px 26px}
+        .c-cond .k{font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.55;margin-bottom:4px}
+        .c-cond .v{font-family:'DM Mono',monospace;font-size:16px;font-weight:400}
+
+        /* ═══ 词云卡片 ═══ */
+        .c-word{display:flex;align-items:center;justify-content:center;white-space:nowrap;text-align:center;border-radius:16px}
+        .c-word-xl{font-size:34px;font-weight:900;padding:18px 34px;letter-spacing:2px;line-height:1.2}
+        .c-word-lg{font-size:26px;font-weight:800;padding:14px 28px;letter-spacing:1px}
+        .c-word-md{font-size:19px;font-weight:700;padding:10px 22px}
+        .c-word-sm{font-size:14px;font-weight:600;padding:7px 14px}
+
+        @media(max-width:640px){
+            .c-word-xl{font-size:22px;padding:12px 20px}
+            .c-word-lg{font-size:17px;padding:10px 16px}
+            .c-word-md{font-size:14px;padding:8px 14px}
+            .c-word-sm{font-size:11px;padding:5px 10px}
+        }
+
+        @media(max-width:640px){
+            .c-title .name{font-size:32px}
+            .c-freq .hz{font-size:26px}
+            .peak .hz{font-size:32px}
+            .card{border-radius:16px}
+            .c-title{padding:22px 30px}
+            .c-freq{padding:16px 20px}
+            .c-freq.freq-main{padding:24px 32px}
+            .c-freq.freq-main .hz{font-size:34px}
+            .freq-main.peak .hz{font-size:38px}
+            .c-cond{padding:14px 20px}
+        }
+    </style>
+</head>
+<body>
+
+<!-- ─── 背景 ─── -->
+<div class="bg-glow glow1"></div>
+<div class="bg-glow glow2"></div>
+<div class="bg-glow glow3"></div>
+<div class="grid"></div>
+
+<!-- ─── 装饰球 ─── -->
+<div class="orb o-sky"    style="width:100px;height:100px;top:7%;left:4%"></div>
+<div class="orb o-mint"   style="width:60px;height:60px;top:58%;right:6%"></div>
+<div class="orb o-coral"  style="width:75px;height:75px;bottom:10%;left:8%"></div>
+<div class="orb o-glass"  style="width:48px;height:48px;top:28%;right:14%"></div>
+<div class="orb o-teal"   style="width:55px;height:55px;bottom:22%;right:20%"></div>
+<div class="orb o-lav"    style="width:42px;height:42px;top:18%;left:28%"></div>
+<div class="orb o-sun"    style="width:65px;height:65px;bottom:32%;left:22%"></div>
+<div class="orb o-rose"   style="width:36px;height:36px;top:42%;right:6%"></div>
+<div class="orb o-glass"  style="width:90px;height:90px;bottom:5%;right:42%"></div>
+
+<!-- ─── 光标光晕 ─── -->
+<div class="glow" id="glow"></div>
+<canvas id="tethers"></canvas>
+
+<!-- ─── 右侧标注 ─── -->
+<div class="right-cap" id="rightCap">
+    <div class="rc-main">售后维权评论区的词云</div>
+</div>
+
+<!-- ─── 词云卡片 ─── -->
+<div id="stage">
+
+    <!-- ─── Ring 1 — 内圈 (SM+MD，基础词组) ─── -->
+    <div class="card c-word c-word-sm t-rose"  data-px="72" data-py="57" data-d="0"  data-dz="-2">频繁死机</div>
+    <div class="card c-word c-word-sm t-coral" data-px="64" data-py="69" data-d="1"  data-dz="-2">蓝屏</div>
+    <div class="card c-word c-word-sm t-lav"   data-px="50" data-py="73" data-d="2"  data-dz="-2">游戏闪退</div>
+    <div class="card c-word c-word-md t-sky"   data-px="36" data-py="69" data-d="3"  data-dz="-1">严重报错</div>
+    <div class="card c-word c-word-md t-teal"  data-px="28" data-py="57" data-d="4"  data-dz="-1">降压降频</div>
+    <div class="card c-word c-word-sm t-sky"   data-px="28" data-py="43" data-d="5"  data-dz="-2">关闭核心</div>
+    <div class="card c-word c-word-sm t-amber" data-px="36" data-py="31" data-d="6"  data-dz="-2">超线程</div>
+    <div class="card c-word c-word-sm t-sun"   data-px="50" data-py="27" data-d="7"  data-dz="-2">内存超频</div>
+    <div class="card c-word c-word-sm t-teal"  data-px="64" data-py="31" data-d="8"  data-dz="-2">IMC缩肛</div>
+    <div class="card c-word c-word-sm t-sun"   data-px="72" data-py="43" data-d="9"  data-dz="-2">散片</div>
+
+    <!-- ─── Ring 2 — 中圈 (MD+LG，核心概念) ─── -->
+    <div class="card c-word c-word-md t-rose"  data-px="83" data-py="55" data-d="10" data-dz="-1">排错折磨</div>
+    <div class="card c-word c-word-md t-mint"  data-px="75" data-py="72" data-d="11" data-dz="0">售后门槛</div>
+    <div class="card c-word c-word-md t-teal"  data-px="59" data-py="82" data-d="12" data-dz="0">空窗期</div>
+    <div class="card c-word c-word-md t-lav"   data-px="40" data-py="82" data-d="13" data-dz="-1">信任危机</div>
+    <div class="card c-word c-word-md t-sun"   data-px="25" data-py="71" data-d="14" data-dz="-1">焦虑蔓延</div>
+    <div class="card c-word c-word-md t-mint"  data-px="17" data-py="54" data-d="15" data-dz="0">闲鱼</div>
+    <div class="card c-word c-word-md t-coral" data-px="20" data-py="36" data-d="16" data-dz="-1">PDD</div>
+    <div class="card c-word c-word-md t-rose"  data-px="33" data-py="22" data-d="17" data-dz="-1">发票</div>
+    <div class="card c-word c-word-md t-amber" data-px="51" data-py="17" data-d="18" data-dz="-1">原盒</div>
+    <div class="card c-word c-word-lg t-coral" data-px="69" data-py="23" data-d="19" data-dz="1">购买记录</div>
+    <div class="card c-word c-word-lg t-sun"   data-px="81" data-py="38" data-d="20" data-dz="1">防掉压</div>
+
+    <!-- ─── Ring 3 — 外圈 (LG+XL，完整高频短语) ─── -->
+    <div class="card c-word c-word-xl t-sky   peak" data-px="90" data-py="62" data-d="21" data-dz="3">频繁死机与蓝屏</div>
+    <div class="card c-word c-word-xl t-teal"      data-px="78" data-py="82" data-d="22" data-dz="2.5">游戏严重闪退/报错</div>
+    <div class="card c-word c-word-xl t-lav"       data-px="56" data-py="92" data-d="23" data-dz="3">漫长的排错折磨</div>
+    <div class="card c-word c-word-xl t-mint"      data-px="32" data-py="88" data-d="24" data-dz="2">售后门槛与空窗期</div>
+    <div class="card c-word c-word-lg t-sun"       data-px="14" data-py="72" data-d="25" data-dz="1.5">严重的信任危机</div>
+    <div class="card c-word c-word-lg t-coral"     data-px="8"  data-py="49" data-d="26" data-dz="1">焦虑与维权蔓延</div>
+    <div class="card c-word c-word-lg t-rose"      data-px="15" data-py="27" data-d="27" data-dz="1.5">售后 / 保修 / 换新</div>
+    <div class="card c-word c-word-lg t-sky"       data-px="34" data-py="11" data-d="28" data-dz="0">发票 / 原盒 / 记录</div>
+    <div class="card c-word c-word-lg t-lav"       data-px="57" data-py="9"  data-d="29" data-dz="1">黑神话 / CS2 / 报错</div>
+    <div class="card c-word c-word-lg t-teal"      data-px="79" data-py="19" data-d="30" data-dz="1.5">散片 / 闲鱼 / PDD</div>
+    <div class="card c-word c-word-lg t-mint"      data-px="91" data-py="40" data-d="31" data-dz="0">微码 / BIOS / 防掉压</div>
+
+</div>
+
+<script>
+var pageVisible = true;
+document.addEventListener('visibilitychange', function() { pageVisible = !document.hidden; });
+/* ═══════════════════════════════════════
+   粒子
+   ═══════════════════════════════════════ */
+!function(){
+    for(var i=0;i<22;i++){
+        var b=document.createElement('div');
+        b.className='bub';
+        var sz=3+Math.random()*7;
+        Object.assign(b.style,{
+            width:sz+'px',height:sz+'px',
+            left:Math.random()*100+'%',
+            animationDuration:(11+Math.random()*16)+'s',
+            animationDelay:(Math.random()*16)+'s',
+            '--dx':(Math.random()*70-35)+'px'
+        });
+        document.body.appendChild(b);
+    }
+}();
+
+/* ═══════════════════════════════════════
+   物理常量 — 吸附效果
+   ═══════════════════════════════════════ */
+var ATTRACT_R = 480;
+var MAX_DISP  = 130;
+var MIN_DIST  = 50;
+var PULL_K    = 0.003;
+var RETURN_K  = 0.0015;
+var DAMP      = 0.92;
+var FLOAT_A   = 10;
+var FLOAT_S   = 0.0005;
+var TILT_MAX  = 6;
+var COLLIDE   = 0.08;
+var ORB_ATTR  = 400;
+var ORB_F     = 0.001;
+
+/* ═══════════════════════════════════════
+   状态
+   ═══════════════════════════════════════ */
+var _cf=0;
+var _cf=0;
+var cards = [].slice.call(document.querySelectorAll('.card'));
+var orbs  = [].slice.call(document.querySelectorAll('.orb'));
+var glow  = document.getElementById('glow');
+var canvas = document.getElementById('tethers');
+var ctx = canvas.getContext('2d');
+var mx=-9999, my=-9999, ww=innerWidth, wh=innerHeight;
+
+var S = cards.map(function(el,i){
+    return {
+        el:el,
+        px:parseFloat(el.dataset.px),
+        py:parseFloat(el.dataset.py),
+        dz:parseFloat(el.dataset.dz)||0,
+        homeX:0, homeY:0,
+        x:0, y:0, vx:0, vy:0,
+        phase:i*1.8+Math.random()*2,
+        hw:0, hh:0,
+        _qX:NaN, _qY:NaN, _qSc:NaN, _qRx:NaN, _qRy:NaN, _qPa:NaN
+    };
+});
+
+var O = orbs.map(function(el,i){
+    return {el:el, homeX:0, homeY:0, x:0, y:0, vx:0, vy:0, phase:i*2.3+Math.random(), _qOx:NaN, _qOy:NaN};
+});
+
+/* 右侧标注碰撞体 + 浮动物理 */
+var rightCap = document.getElementById('rightCap');
+var R = {homeX:0, homeY:0, hw:0, hh:0, cx:0, cy:0, x:0, y:0, vx:0, vy:0, phase:Math.random()*6};
+
+/* ═══════════════════════════════════════
+   布局
+   ═══════════════════════════════════════ */
+function layout(){
+    ww=innerWidth; wh=innerHeight;
+    canvas.width=ww; canvas.height=wh;
+
+    S.forEach(function(s){
+        var r=s.el.getBoundingClientRect();
+        s.hw=r.width/2; s.hh=r.height/2;
+        s.homeX=s.px/100*ww;
+        s.homeY=s.py/100*wh;
+        s.el.style.left=(s.homeX-s.hw)+'px';
+        s.el.style.top=(s.homeY-s.hh)+'px';
+        s.x=0;s.y=0;s.vx=0;s.vy=0;
+    });
+
+    O.forEach(function(s){
+        var r=s.el.getBoundingClientRect();
+        s.homeX=r.left+r.width/2;
+        s.homeY=r.top+r.height/2;
+        s.x=0;s.y=0;s.vx=0;s.vy=0;
+    });
+
+    /* 右侧标注碰撞体 — 居中 */
+    R.homeX=50/100*ww;
+    R.homeY=50/100*wh;
+    rightCap.style.left=(R.homeX-rightCap.offsetWidth/2)+'px';
+    rightCap.style.top=(R.homeY-rightCap.offsetHeight/2)+'px';
+    R.hw=rightCap.offsetWidth/2;
+    R.hh=rightCap.offsetHeight/2;
+    R.cx=R.homeX; R.cy=R.homeY;
+    R.x=0;R.y=0;R.vx=0;R.vy=0;
+}
+layout();
+var resizeTimer;
+addEventListener('resize', function() {
+    if (resizeTimer) cancelAnimationFrame(resizeTimer);
+    resizeTimer = requestAnimationFrame(layout);
+});
+
+/* 入场 */
+(function(){
+    var _si=0,_sn=S.length;
+    setTimeout(function _next(){
+        if(_si<_sn){S[_si].el.style.opacity='1';_si++;}
+        if(_si<_sn)setTimeout(_next,90);
+    },120);
+})();
+
+/* ═══════════════════════════════════════
+   输入
+   ═══════════════════════════════════════ */
+addEventListener('mousemove',function(e){mx=e.clientX;my=e.clientY});
+addEventListener('touchmove',function(e){
+    mx=e.touches[0].clientX;my=e.touches[0].clientY;
+},{passive:true});
+addEventListener('mouseleave',function(){mx=-9999;my=-9999});
+addEventListener('touchend',function(){mx=-9999;my=-9999});
+
+/* ═══════════════════════════════════════
+   主循环 — 吸附效果
+   ═══════════════════════════════════════ */
+!function tick(t){
+    if (!pageVisible) { requestAnimationFrame(tick); return; }
+
+    /* 光标光晕 */
+    glow.style.left=mx+'px';
+    glow.style.top=my+'px';
+    glow.style.opacity=mx>-9e3?1:0;
+
+    /* ── 拖拽线画布 ── */
+    ctx.clearRect(0,0,ww,wh);
+
+    /* ── 卡片物理 ── */
+    S.forEach(function(s){
+        var dx=mx-s.homeX;
+        var dy=my-s.homeY;
+        var dist=Math.sqrt(dx*dx+dy*dy);
+
+        if(dist<ATTRACT_R && dist>1){
+            var pull=1-dist/ATTRACT_R;
+            var raw=pull*MAX_DISP;
+            var safe=Math.max(0,dist-MIN_DIST);
+            var targetD=Math.min(raw,safe);
+
+            var nx=dx/dist, ny=dy/dist;
+            var tx=nx*targetD, ty=ny*targetD;
+
+            s.vx+=(tx-s.x)*PULL_K;
+            s.vy+=(ty-s.y)*PULL_K;
+        }else{
+            var fx=Math.cos(t*FLOAT_S+s.phase)*FLOAT_A;
+            var fy=Math.sin(t*FLOAT_S*1.15+s.phase)*FLOAT_A;
+            s.vx+=(fx-s.x)*RETURN_K;
+            s.vy+=(fy-s.y)*RETURN_K;
+        }
+
+        s.vx*=DAMP; s.vy*=DAMP;
+        s.x+=s.vx;  s.y+=s.vy;
+
+        var disp=Math.sqrt(s.x*s.x+s.y*s.y);
+        if(disp>MAX_DISP*1.15){
+            var r=MAX_DISP*1.15/disp;
+            s.x*=r; s.y*=r;
+            s.vx*=.3; s.vy*=.3;
+        }
+
+        /* 渲染 — 三维透视、缩放、倾斜、辉光 */
+        var prox=(dist<ATTRACT_R&&dist>1)?(1-dist/ATTRACT_R):0;
+        var sc=1+prox*.09;
+        var rx=Math.max(-TILT_MAX,Math.min(TILT_MAX, s.vy*.28));
+        var ry=Math.max(-TILT_MAX,Math.min(TILT_MAX,-s.vx*.28));
+        var _qX=Math.round(s.x*2)/2,_qY=Math.round(s.y*2)/2;var _qRx=Math.round(rx*10)/10,_qRy=Math.round(ry*10)/10,_qSc=Math.round(sc*100)/100;if(_qX!==s._qX||_qY!==s._qY||_qSc!==s._qSc||_qRx!==s._qRx||_qRy!==s._qRy){s._qX=_qX;s._qY=_qY;s._qSc=_qSc;s._qRx=_qRx;s._qRy=_qRy;s.el.style.transform='translate('+_qX+'px,'+_qY+'px) scale('+_qSc+') perspective(600px) rotateX('+_qRx+'deg) rotateY('+_qRy+'deg)';}
+
+        if(prox>.08){var _qPa=Math.round(prox*180)/1000;if(_qPa!==s._qPa){s._qPa=_qPa;s.el.style.filter='drop-shadow(0 0 '+(5+prox*16)+'px rgba(255,255,255,'+_qPa+'))';}
+        }else{
+            s.el.style.filter='';
+        }
+
+
+    });
+
+    /* 拖拽线 — 批量绘制 */
+    ctx.beginPath();
+    S.forEach(function(s){var dd=Math.sqrt(s.x*s.x+s.y*s.y);if(dd>2){ctx.moveTo(s.homeX,s.homeY);ctx.lineTo(s.homeX+s.x,s.homeY+s.y);}});
+    ctx.strokeStyle='rgba(255,255,255,0.06)';
+    ctx.lineWidth=1;
+    ctx.stroke();
+
+    /* ── 碰撞检测(每3帧) ── */
+    if(++_cf%3===0){
+    for(var i=0;i<S.length;i++){
+        for(var j=i+1;j<S.length;j++){
+            var a=S[i], b=S[j];
+
+            /* 粗筛 */
+            var _dx=(a.homeX+a.x)-(b.homeX+b.x),_dy=(a.homeY+a.y)-(b.homeY+b.y);
+            if(Math.abs(_dx)>a.hw+b.hw||Math.abs(_dy)>a.hh+b.hh)continue;
+            var aL=a.homeX+a.x-a.hw, aR=a.homeX+a.x+a.hw;
+            var aT=a.homeY+a.y-a.hh, aB=a.homeY+a.y+a.hh;
+            var bL=b.homeX+b.x-b.hw, bR=b.homeX+b.x+b.hw;
+            var bT=b.homeY+b.y-b.hh, bB=b.homeY+b.y+b.hh;
+
+            var oL=Math.max(aL,bL), oR=Math.min(aR,bR);
+            var oT=Math.max(aT,bT), oB=Math.min(aB,bB);
+
+            if(oL<oR && oT<oB){
+                var oArea=(oR-oL)*(oB-oT);
+                var limit=Math.min(a.hw*a.hh*4, b.hw*b.hh*4)*COLLIDE;
+
+                if(oArea>limit){
+                    /* 沿中心连线方向推开 */
+                    var cxa=a.homeX+a.x, cya=a.homeY+a.y;
+                    var cxb=b.homeX+b.x, cyb=b.homeY+b.y;
+                    var dx=cxb-cxa, dy=cyb-cya;
+                    var nd=Math.sqrt(dx*dx+dy*dy)||1;
+                    var nx=dx/nd, ny=dy/nd;
+
+                    /* 重叠越深弹力越强 */
+                    var overRatio=oArea/limit;
+                    var push=Math.min(0.75, 0.1+overRatio*0.18);
+
+                    a.vx-=nx*push; a.vy-=ny*push;
+                    b.vx+=nx*push; b.vy+=ny*push;
+
+                    /* 硬分离防止卡嵌 */
+                    var sep=(overRatio-1)*1.25;
+                    if(sep>0){
+                        a.x-=nx*sep; a.y-=ny*sep;
+                        b.x+=nx*sep; b.y+=ny*sep;
+                    }
+                }
+            }
+        }
+    }
+
+    /* ── 卡片 vs 右侧碰撞体 ── */
+    S.forEach(function(s){
+        var sL=s.homeX+s.x-s.hw, sR=s.homeX+s.x+s.hw;
+        var sT=s.homeY+s.y-s.hh, sB=s.homeY+s.y+s.hh;
+        var cL=R.cx-R.hw, cR=R.cx+R.hw;
+        var cT=R.cy-R.hh, cB=R.cy+R.hh;
+        var oL=Math.max(sL,cL), oR=Math.min(sR,cR);
+        var oT=Math.max(sT,cT), oB=Math.min(sB,cB);
+        if(oL<oR && oT<oB){
+            var oArea=(oR-oL)*(oB-oT);
+            var sArea=s.hw*s.hh*4;
+            if(oArea>sArea*COLLIDE){
+                var scx=s.homeX+s.x, scy=s.homeY+s.y;
+                var dx=scx-R.cx, dy=scy-R.cy;
+                var nd=Math.sqrt(dx*dx+dy*dy)||1;
+                var nx=dx/nd, ny=dy/nd;
+                var over=oArea/(sArea*COLLIDE);
+                var push=Math.min(1.0, 0.15+over*0.25);
+                s.vx+=nx*push; s.vy+=ny*push;
+                var sep=(over-1)*1.5;
+                if(sep>0){ s.x+=nx*sep; s.y+=ny*sep; }
+            }
+        }
+    });
+
+
+    } // end collision frame skip
+
+    /* ── 装饰球 ── */
+    O.forEach(function(s){
+        var dx=mx-s.homeX, dy=my-s.homeY;
+        var dist=Math.sqrt(dx*dx+dy*dy);
+
+        if(dist<ORB_ATTR&&dist>1){
+            var f=(1-dist/ORB_ATTR)*ORB_F;
+            s.vx+=dx*f; s.vy+=dy*f;
+        }
+
+        var fx=Math.cos(t*.0005+s.phase)*10;
+        var fy=Math.sin(t*.0006+s.phase)*10;
+        s.vx+=(fx-s.x)*.005;
+        s.vy+=(fy-s.y)*.005;
+
+        s.vx*=.93; s.vy*=.93;
+        s.x+=s.vx; s.y+=s.vy;
+
+        var d=Math.sqrt(s.x*s.x+s.y*s.y);
+        if(d>50){s.x=(s.x/d)*50;s.y=(s.y/d)*50;}
+
+        var _qOx=Math.round(s.x*4)/4,_qOy=Math.round(s.y*4)/4;if(_qOx!==s._qOx||_qOy!==s._qOy){s._qOx=_qOx;s._qOy=_qOy;s.el.style.transform='translate('+_qOx+'px,'+_qOy+'px)';}
+    });
+
+    /* ── 右侧标注浮动 ── */
+    var rfx = Math.cos(t*FLOAT_S+R.phase)*12;
+    var rfy = Math.sin(t*FLOAT_S*1.2+R.phase)*12;
+    R.vx += (rfx - R.x) * RETURN_K;
+    R.vy += (rfy - R.y) * RETURN_K;
+    /* 轻微鼠标吸引 */
+    var rdx = mx-(R.homeX+R.x), rdy = my-(R.homeY+R.y);
+    var rd = Math.sqrt(rdx*rdx+rdy*rdy);
+    if(rd < ORB_ATTR && rd > 1) {
+        var rf = (1-rd/ORB_ATTR)*0.001;
+        R.vx += rdx*rf; R.vy += rdy*rf;
+    }
+    R.vx *= DAMP; R.vy *= DAMP;
+    R.x += R.vx; R.y += R.vy;
+    rightCap.style.transform = 'translate('+R.x+'px,'+R.y+'px)';
+    /* 碰撞体跟随浮动 */
+    R.cx = R.homeX + R.x;
+    R.cy = R.homeY + R.y;
+
+    requestAnimationFrame(tick);
+}(0);
+</script>
+
+</body>
+</html>

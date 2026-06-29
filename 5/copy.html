@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>intel 13/14th处理器质量问题调查和人群追踪</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh; overflow: hidden; background: #050d14;
+  }
+
+  #bgCanvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .light-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    background:
+      radial-gradient(ellipse 1100px 600px at 20% 30%, rgba(100,200,255,0.07) 0%, transparent 70%),
+      radial-gradient(ellipse 800px 500px at 75% 60%, rgba(120,220,180,0.05) 0%, transparent 70%),
+      radial-gradient(ellipse 700px 400px at 30% 10%, rgba(180,220,255,0.04) 0%, transparent 60%);
+  }
+
+  .scene-3d {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    overflow: hidden;
+    perspective: 1800px;
+    perspective-origin: 50% 50%;
+  }
+
+  /* ================================================================
+     左侧：新闻级大标题 + 内容段落
+     ================================================================ */
+  .headline {
+    position: absolute;
+    left: 8.5%;
+    top: 50%;
+    transform: translateY(-50%);
+    will-change: transform;
+    z-index: 6;
+    pointer-events: none;
+    max-width: 40vw;
+    transform-style: preserve-3d;
+  }
+
+  .headline-main {
+    font-size: clamp(30px, 3.6vw, 60px);
+    font-weight: 900;
+    line-height: 1.5;
+    color: #eaf5ff;
+    letter-spacing: 4px;
+    word-break: break-word;
+    transform-style: preserve-3d;
+    text-shadow:
+      0 2px 10px rgba(0,0,0,0.5),
+      0 0 70px rgba(150,210,255,0.18);
+  }
+
+  .char-3d {
+    display: inline-block;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  .quote-mark {
+    display: inline-block;
+    color: #6cb4ee;
+    text-shadow: 0 0 20px rgba(108,180,238,0.4);
+    transform-style: preserve-3d;
+  }
+
+  /* ---- 内容段落 ---- */
+  .headline-content {
+    margin-top: 36px;
+    transform-style: preserve-3d;
+    max-width: 42vw;
+  }
+
+  .headline-content p {
+    font-size: clamp(14px, 1.15vw, 18px);
+    font-weight: 300;
+    color: rgba(190, 220, 245, 0.82);
+    line-height: 1.9;
+    letter-spacing: 1.5px;
+    text-shadow: 0 1px 12px rgba(0,0,0,0.5);
+    margin-bottom: 16px;
+    transform-style: preserve-3d;
+  }
+
+  .headline-content p:last-child {
+    margin-bottom: 0;
+  }
+
+  .word-3d {
+    display: inline-block;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  /* ---- 右侧面板：案例图片 ---- */
+  .right-panel {
+    position: absolute;
+    right: 4.5%;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 6;
+    pointer-events: none;
+    transform-style: preserve-3d;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    width: 520px;
+  }
+
+  /* ---- 案例证据卡片（玻璃效果） ---- */
+  .evi-card {
+    position: relative;
+    width: 100%;
+    flex-shrink: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    transform-style: preserve-3d;
+    will-change: transform;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.7);
+  }
+
+  .evi-card img {
+    width: 100%;
+    height: auto;
+    display: block;
+    position: relative;
+    z-index: 0;
+  }
+
+  /* 玻璃覆盖层：模糊 + 微光 */
+  .evi-glass {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    border-radius: 12px;
+    background: linear-gradient(
+      135deg,
+      rgba(255,255,255,0.10) 0%,
+      rgba(255,255,255,0.02) 40%,
+      transparent 60%,
+      rgba(100,200,255,0.04) 100%
+    );
+  }
+
+  /* 玻璃边框：跟随鼠标的渐变描边 */
+  .evi-border {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    border-radius: 12px;
+    padding: 1.2px;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    transition: background 0.15s ease-out;
+  }
+
+  @media (max-width: 1300px) {
+    .headline-content { max-width: 38vw; }
+    .headline-content p { font-size: clamp(13px, 1.4vw, 16px); }
+    .right-panel { width: 400px; gap: 20px; }
+  }
+
+  @media (max-width: 1100px) {
+    .headline { max-width: 42vw; left: 6.5%; }
+    .headline-main { font-size: clamp(22px, 3vw, 40px); letter-spacing: 3px; }
+    .headline-content { max-width: 44vw; }
+    .headline-content p { font-size: clamp(12px, 1.6vw, 15px); line-height: 1.7; }
+    .right-panel { width: 320px; gap: 16px; right: 3.5%; }
+  }
+
+  @media (max-width: 800px) {
+    .headline, .right-panel { display: none; }
+    body::after {
+      content: 'Intel 13/14代处理器质量问题调查与售后追踪';
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      color: #e0f0f8;
+      font-size: 18px;
+      text-align: center;
+      padding: 20px 24px;
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.1);
+      z-index: 20;
+      font-weight: 300;
+      letter-spacing: 4px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<div class="light-overlay"></div>
+
+<div class="scene-3d" id="scene3d">
+
+  <!-- 左侧新闻标题 + 内容 -->
+  <div class="headline" id="headline">
+    <div class="headline-main">线下线上案例验证：<br>锁定电压与频率是缩肛主因</div>
+
+    <div class="headline-content" id="headlineContent">
+      <p>除了自行实验，笔者还在朋友的电脑门店以及上门维修的过程中，调查过多例处理器缩肛案例。大多数案例的共同点是：用户长期使用默认高电压，导致体质下降。</p>
+      <p>在线上，通过帮助Intel用户查看处理器是否存在异常、调节电压与频率参数，我也收集并记录了相当数量的案例。综合所有信息后可以确定：CPU电压与频率是导致Intel处理器缩肛的主要原因。</p>
+      <p>如果在使用过程中能够避免处理器长期处于高电压状态，Intel 13/14代处理器的体质下降是可以减缓甚至避免的。</p>
+    </div>
+  </div>
+
+  <!-- 右侧面板：案例图片（玻璃效果） -->
+  <div class="right-panel" id="rightPanel">
+    <div class="evi-card">
+      <img src="捕获1.PNG" alt="异常截图">
+      <div class="evi-glass"></div>
+      <div class="evi-border" data-evi="0"></div>
+    </div>
+    <div class="evi-card">
+      <img src="捕获2.PNG" alt="参数记录">
+      <div class="evi-glass"></div>
+      <div class="evi-border" data-evi="1"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  (function() {
+    var pageVisible = true;
+    document.addEventListener('visibilitychange', function() {
+      pageVisible = !document.hidden;
+    });
+
+    // ============================================================
+    //  背景光线
+    // ============================================================
+    const bgCanvas = document.getElementById('bgCanvas');
+    const ctx = bgCanvas.getContext('2d');
+    let bw, bh;
+
+    function resizeBg() { bw = bgCanvas.width = innerWidth; bh = bgCanvas.height = innerHeight; }
+    resizeBg();
+    var resizeTimer;
+    addEventListener('resize', function() {
+      if (resizeTimer) cancelAnimationFrame(resizeTimer);
+      resizeTimer = requestAnimationFrame(function() {
+        resizeBg();
+        updateEviRects();
+      });
+    });
+
+    const rays = [];
+    for (let i = 0; i < 6; i++) rays.push({
+      x: Math.random() * bw, y: Math.random() * bh * 0.5,
+      angle: (Math.random() - 0.5) * 0.3 - 0.1,
+      len: Math.random() * 500 + 300,
+      width: Math.random() * 100 + 50,
+      alpha: Math.random() * 0.02 + 0.008,
+      speed: (Math.random() - 0.5) * 0.0004,
+    });
+
+    // evi-card 缓存（避免每帧 querySelectorAll + getBoundingClientRect）
+    var eviCards = document.querySelectorAll('.evi-card');
+    var eviTotal = eviCards.length;
+    var eviRects = [];
+    function updateEviRects() {
+      eviRects = [];
+      for (var ei = 0; ei < eviTotal; ei++) {
+        eviRects.push(eviCards[ei].getBoundingClientRect());
+      }
+    }
+    updateEviRects();
+
+    function drawBg(_t) {
+      ctx.clearRect(0, 0, bw, bh);
+      const g = ctx.createLinearGradient(0, 0, bw * 0.7, bh);
+      g.addColorStop(0, '#060f1a'); g.addColorStop(0.5, '#0a181d'); g.addColorStop(1, '#060d15');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, bw, bh);
+
+      var _dt = _t;
+      for (var ri = 0; ri < rays.length; ri++) {
+        var r = rays[ri];
+        r.x += r.speed * 20;
+        if (r.x > bw + 300) r.x = -300;
+        if (r.x < -300) r.x = bw + 300;
+        r.angle += Math.sin(_dt * 0.00008 + r.x * 0.005) * 0.0005;
+
+        const x1 = r.x, y1 = r.y;
+        const x2 = r.x + Math.cos(r.angle) * r.len, y2 = r.y + Math.sin(r.angle) * r.len;
+        const rg = ctx.createLinearGradient(x1, y1, x2, y2);
+        rg.addColorStop(0, `rgba(130,200,235,${r.alpha * 2})`);
+        rg.addColorStop(0.3, `rgba(100,180,215,${r.alpha})`);
+        rg.addColorStop(1, 'rgba(80,150,180,0)');
+
+        ctx.beginPath();
+        ctx.moveTo(x1 - r.width / 2, y1);
+        ctx.lineTo(x2 - r.width, y2);
+        ctx.lineTo(x2 + r.width, y2);
+        ctx.lineTo(x1 + r.width / 2, y1);
+        ctx.closePath();
+        ctx.fillStyle = rg;
+        ctx.fill();
+      }
+    }
+
+    // ============================================================
+    //  3D 透视鼠标跟随 — 字符级景深（标题）
+    // ============================================================
+    const hl = document.getElementById('headline');
+    const hlMain = document.querySelector('.headline-main');
+    let mx = 0, my = 0, tx = 0, ty = 0;
+
+    // 将主标题每个字符包裹为独立 3D 元素
+    const mainHTML = hlMain.innerHTML;
+    const parts = mainHTML.split('<br>');
+    hlMain.innerHTML = '';
+    const chars = [];
+    const quoteChars = ['"', '\u201C', '\u201D', '\uFF02'];
+    parts.forEach((part, partIdx) => {
+      if (partIdx > 0) {
+        const br = document.createElement('br');
+        br.style.display = 'inline-block';
+        hlMain.appendChild(br);
+        chars.push(null);
+      }
+      for (const ch of part) {
+        const span = document.createElement('span');
+        span.className = 'char-3d';
+        span.textContent = ch === ' ' ? '\u00A0' : ch;
+        if (quoteChars.includes(ch)) {
+          span.classList.add('quote-mark');
+          span.setAttribute('data-char', 'quote');
+        }
+        hlMain.appendChild(span);
+        chars.push(span);
+      }
+    });
+
+    // ============================================================
+    //  3D 透视鼠标跟随 — 词语级景深（正文段落）
+    // ============================================================
+    const contentEl = document.getElementById('headlineContent');
+    const paras = contentEl.querySelectorAll('p');
+    const wordEls = [];
+
+    // 将中文文本切分为 2~3 字一组 + 标点独立
+    function splitCJK(text) {
+      const groups = [];
+      let buf = '';
+      for (const ch of text) {
+        const isCJK = /[\u4e00-\u9fff\u3400-\u4dbf]/.test(ch);
+        if (isCJK) {
+          buf += ch;
+          if (buf.length >= 3) {
+            groups.push(buf);
+            buf = '';
+          }
+        } else {
+          if (buf) { groups.push(buf); buf = ''; }
+          groups.push(ch);
+        }
+      }
+      if (buf) groups.push(buf);
+      return groups;
+    }
+
+    paras.forEach(p => {
+      const raw = p.textContent;
+      p.textContent = '';
+      const wordGroups = splitCJK(raw);
+      wordGroups.forEach(w => {
+        const span = document.createElement('span');
+        span.className = 'word-3d';
+        span.textContent = w;
+        p.appendChild(span);
+        wordEls.push(span);
+      });
+    });
+
+    // ---- 缓存证据卡片 ----
+    var eviCards = document.querySelectorAll('.evi-card');
+    var eviTotal = eviCards.length;
+    var eviBorderEls = [];
+    eviCards.forEach(function(el, i) {
+      eviBorderEls[i] = el.querySelector('.evi-border');
+    });
+    var eviRects = [];
+    function updateEviRects() {
+      eviRects = [];
+      eviCards.forEach(function(el, i) {
+        eviRects[i] = el.getBoundingClientRect();
+      });
+    }
+    updateEviRects();
+    addEventListener('resize', function() { updateEviRects(); });
+
+    // ---- 3D 变换辅助函数（字符/词语共用） ----
+    function apply3DTransforms(elements, opts) {
+      const { waveZAmp, mouseZFactor, rotYFactor, rotXFactor } = opts;
+      const total = elements.length;
+      elements.forEach((el, i) => {
+        if (!el) return;
+        const pos = total <= 1 ? 0 : (i / (total - 1)) * 2 - 1;
+        const waveZ = (1 - pos * pos) * waveZAmp;
+        const mouseZ = mx * pos * mouseZFactor;
+        const tZ = waveZ + mouseZ;
+        const rotY = mx * pos * rotYFactor;
+        const rotX = my * (1 - Math.abs(pos)) * rotXFactor;
+        el.style.transform = `translateZ(${tZ}px) rotateY(${rotY}deg) rotateX(${rotX}deg)`;
+      });
+    }
+
+    addEventListener('mousemove', e => {
+      tx = (e.clientX / innerWidth) * 2 - 1;
+      ty = (e.clientY / innerHeight) * 2 - 1;
+    });
+    addEventListener('touchstart', e => {
+      const t = e.touches[0];
+      tx = (t.clientX / innerWidth) * 2 - 1;
+      ty = (t.clientY / innerHeight) * 2 - 1;
+    }, { passive: true });
+    addEventListener('touchmove', e => {
+      const t = e.touches[0];
+      tx = (t.clientX / innerWidth) * 2 - 1;
+      ty = (t.clientY / innerHeight) * 2 - 1;
+    }, { passive: true });
+    addEventListener('touchend', () => { tx = 0; ty = 0; });
+
+    function anim(now) {
+      if (!pageVisible) { requestAnimationFrame(anim); return; }
+      var _t = now || performance.now();
+      drawBg(_t);
+      mx += (tx - mx) * 0.05;
+      my += (ty - my) * 0.05;
+
+      // ---- 标题整体旋转 ----
+      const rotY = 6 + mx * 7;
+      const rotX = -my * 4;
+      hl.style.transform = `translateY(-50%) perspective(1800px) rotateY(${rotY}deg) rotateX(${rotX}deg)`;
+
+      // ---- 标题字符级深度偏移 ----
+      apply3DTransforms(chars, { waveZAmp: 40, mouseZFactor: -15, rotYFactor: 6, rotXFactor: -3 });
+      // 引号特殊浮动效果
+      chars.forEach((el, i) => {
+        if (!el || el.getAttribute('data-char') !== 'quote') return;
+        const floatY = Math.sin(_t * 0.003 + i) * 3;
+        el.style.transform += ` translateY(${floatY}px)`;
+        el.style.color = '#6cb4ee';
+        el.style.textShadow = `0 0 ${15 + mx * 8}px rgba(108,180,238,0.5)`;
+      });
+
+      // ---- 正文词语级深度偏移 ----
+      apply3DTransforms(wordEls, { waveZAmp: 18, mouseZFactor: -8, rotYFactor: 4, rotXFactor: -2 });
+
+      // ---- 右侧面板 3D 跟随 ----
+      const rp = document.getElementById('rightPanel');
+      if (rp) {
+        const rpRotY = -6 + mx * 8;
+        const rpRotX = -my * 5;
+        rp.style.transform = `translateY(-50%) perspective(1800px) rotateY(${rpRotY}deg) rotateX(${rpRotX}deg)`;
+      }
+
+      // ---- 证据卡片独立景深偏移 ----
+      eviCards.forEach((el, i) => {
+        const pos = eviTotal <= 1 ? 0 : (i / (eviTotal - 1)) * 2 - 1;
+        const waveZ = (1 - pos * pos) * 12;
+        const mouseZ = mx * pos * -5;
+        const tZ = waveZ + mouseZ;
+        el.style.transform = `translateZ(${tZ}px)`;
+
+        // ---- 玻璃边框渐变跟随鼠标 ----
+        const borderEl = eviBorderEls[i];
+        if (borderEl) {
+          const rect = eviRects[i];
+          const centerX = rect.left + rect.width / 2;
+          const centerY = rect.top + rect.height / 2;
+          const mouseX = (mx * 0.5 + 0.5) * innerWidth;
+          const mouseY = (my * 0.5 + 0.5) * innerHeight;
+          const offsetX = Math.max(-1, Math.min(1, (mouseX - centerX) / (rect.width / 2))) * 1.2;
+          const offsetY = Math.max(-1, Math.min(1, (mouseY - centerY) / (rect.height / 2))) * 1.2;
+          const angle = 135 + offsetX * 12 + offsetY * 6;
+          borderEl.style.background = `linear-gradient(${angle}deg, rgba(160,215,255,0.45) 0%, rgba(100,180,220,0.15) 30%, rgba(80,160,200,0.05) 60%, rgba(160,215,255,0.35) 100%)`;
+        }
+      });
+
+      requestAnimationFrame(anim);
+    }
+    anim();
+    addEventListener('mouseleave', () => { tx = 0; ty = 0; });
+
+  })();
+</script>
+</body>
+</html>

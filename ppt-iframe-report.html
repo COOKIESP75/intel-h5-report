@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Intel 13/14th 处理器质量问题调查报告 · PPT 播放版</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #02050a;
+      color: #eaf5ff;
+      font-family: "Noto Sans SC", "Microsoft YaHei", Arial, sans-serif;
+    }
+
+    body {
+      position: fixed;
+      inset: 0;
+      touch-action: none;
+    }
+
+    .deck {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 18% 22%, rgba(60, 164, 255, 0.16), transparent 34%),
+        radial-gradient(circle at 82% 72%, rgba(80, 220, 190, 0.12), transparent 38%),
+        linear-gradient(135deg, #02050a 0%, #07111e 48%, #03070e 100%);
+      overflow: hidden;
+    }
+
+    .slide-stage {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: min(100vw, calc(100vh * 4 / 3));
+      height: min(100vh, calc(100vw * 3 / 4));
+      transform: translate(-50%, -50%);
+      overflow: hidden;
+      box-shadow: 0 0 80px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(180, 220, 255, 0.08);
+    }
+
+    .slide-frame {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #000;
+      opacity: 0;
+      transform: translate3d(0, 24px, 0) scale(0.985);
+      transition: opacity 260ms ease, transform 320ms ease;
+      pointer-events: none;
+    }
+
+    .slide-frame.is-active {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+      pointer-events: auto;
+      z-index: 2;
+    }
+
+    .slide-frame.is-neighbor {
+      z-index: 1;
+    }
+
+    .topbar,
+    .bottombar,
+    .nav-button,
+    .side-hotspot {
+      position: fixed;
+      z-index: 20;
+    }
+
+    .topbar {
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .title-chip,
+    .page-chip,
+    .control-chip {
+      min-height: 34px;
+      border: 1px solid rgba(180, 220, 255, 0.22);
+      border-radius: 999px;
+      background: rgba(2, 8, 18, 0.58);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: rgba(234, 245, 255, 0.92);
+    }
+
+    .title-chip {
+      display: flex;
+      align-items: center;
+      max-width: min(68vw, 760px);
+      padding: 0 14px;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .page-chip {
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      font-size: 12px;
+      font-family: Consolas, "DM Mono", monospace;
+      letter-spacing: 0.08em;
+    }
+
+    .bottombar {
+      left: 18px;
+      right: 18px;
+      bottom: 16px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 14px;
+      pointer-events: none;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .control-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 36px;
+      min-width: 36px;
+      padding: 0 12px;
+      cursor: pointer;
+      font-size: 13px;
+      user-select: none;
+      transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
+    }
+
+    .control-chip:hover {
+      border-color: rgba(120, 205, 255, 0.62);
+      background: rgba(18, 55, 90, 0.64);
+      transform: translateY(-1px);
+    }
+
+    .control-chip:active {
+      transform: translateY(0) scale(0.98);
+    }
+
+    .progress-wrap {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      pointer-events: auto;
+    }
+
+    .progress-track {
+      position: relative;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.13);
+      overflow: hidden;
+      cursor: pointer;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+    }
+
+    .progress-bar {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #69b7ff, #68f1d0);
+      box-shadow: 0 0 18px rgba(104, 216, 255, 0.5);
+      transition: width 220ms ease;
+    }
+
+    .dots {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-width: 32vw;
+      pointer-events: auto;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border: 0;
+      border-radius: 999px;
+      padding: 0;
+      background: rgba(255, 255, 255, 0.24);
+      cursor: pointer;
+      transition: width 180ms ease, background 180ms ease, transform 180ms ease;
+    }
+
+    .dot:hover {
+      background: rgba(255, 255, 255, 0.66);
+      transform: scale(1.15);
+    }
+
+    .dot.is-active {
+      width: 22px;
+      background: #75d7ff;
+      box-shadow: 0 0 12px rgba(117, 215, 255, 0.8);
+    }
+
+    .nav-button {
+      top: 50%;
+      width: 46px;
+      height: 72px;
+      margin-top: -36px;
+      border: 1px solid rgba(180, 220, 255, 0.18);
+      border-radius: 999px;
+      background: rgba(2, 8, 18, 0.36);
+      color: rgba(234, 245, 255, 0.72);
+      font-size: 28px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: opacity 180ms ease, transform 180ms ease, background 180ms ease;
+      opacity: 0.42;
+    }
+
+    .nav-button:hover {
+      opacity: 1;
+      background: rgba(18, 55, 90, 0.62);
+      transform: scale(1.04);
+    }
+
+    .nav-prev {
+      left: 14px;
+    }
+
+    .nav-next {
+      right: 14px;
+    }
+
+    .side-hotspot {
+      top: 90px;
+      bottom: 82px;
+      width: 68px;
+      cursor: pointer;
+      opacity: 0;
+    }
+
+    .hotspot-prev {
+      left: 0;
+    }
+
+    .hotspot-next {
+      right: 0;
+    }
+
+    .hint {
+      position: fixed;
+      left: 50%;
+      bottom: 64px;
+      z-index: 19;
+      transform: translateX(-50%);
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(2, 8, 18, 0.44);
+      border: 1px solid rgba(180, 220, 255, 0.12);
+      color: rgba(234, 245, 255, 0.56);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      pointer-events: none;
+      animation: hintFade 4s ease forwards;
+    }
+
+    @keyframes hintFade {
+      0%, 58% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    @media (max-width: 720px) {
+      .topbar {
+        top: 10px;
+        left: 10px;
+        right: 10px;
+      }
+
+      .title-chip {
+        max-width: 66vw;
+        font-size: 11px;
+      }
+
+      .bottombar {
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        grid-template-columns: auto 1fr;
+      }
+
+      .dots {
+        display: none;
+      }
+
+      .nav-button {
+        display: none;
+      }
+
+      .hint {
+        bottom: 54px;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck" aria-label="Intel 13/14th 处理器质量问题调查报告 PPT 播放器">
+    <div id="slideStage" class="slide-stage"></div>
+
+
+    <header class="topbar">
+      <div id="slideTitle" class="title-chip">Intel 13/14th 处理器质量问题调查报告</div>
+      <div id="pageChip" class="page-chip">01 / 20</div>
+    </header>
+
+    <button id="prevFloat" class="nav-button nav-prev" type="button" aria-label="上一页">‹</button>
+    <button id="nextFloat" class="nav-button nav-next" type="button" aria-label="下一页">›</button>
+    <div id="hotspotPrev" class="side-hotspot hotspot-prev" aria-hidden="true"></div>
+    <div id="hotspotNext" class="side-hotspot hotspot-next" aria-hidden="true"></div>
+
+    <footer class="bottombar">
+      <div class="controls">
+        <button id="prevBtn" class="control-chip" type="button">上一页</button>
+        <button id="nextBtn" class="control-chip" type="button">下一页</button>
+        <button id="fullscreenBtn" class="control-chip" type="button">全屏</button>
+      </div>
+      <div class="progress-wrap">
+        <div id="progressTrack" class="progress-track" role="slider" aria-label="播放进度" aria-valuemin="1" aria-valuemax="20" aria-valuenow="1">
+          <div id="progressBar" class="progress-bar"></div>
+        </div>
+      </div>
+      <div id="dots" class="dots" aria-label="页面导航"></div>
+    </footer>
+
+    <div class="hint">滚轮 / 方向键 / 触摸滑动 翻页</div>
+  </main>
+
+  <script>
+    (function () {
+      var slides = [
+        { title: '0 · 封面', src: '0/index.html' },
+        { title: '1 · 引言', src: '1/index.html' },
+        { title: '2 · 调查资料', src: '2/comments.html' },
+        { title: '3 · 14700KF 使用记录', src: '3/1.html' },
+        { title: '4 · 处理器案例', src: '4/2.html' },
+        { title: '5 · 数据统计', src: '5/copy.html' },
+        { title: '6 · 占比图表', src: '6/report.html' },
+        { title: '7 · 细分详情', src: '7/5.html' },
+        { title: '8 · 词云调查', src: '8/survey.html' },
+        { title: '9 · 售后困境', src: '9/5.html' },
+        { title: '9-1 · 图表分析', src: '9-1/charts.html' },
+        { title: '9-2 · 统计补充', src: '9-2/index.html' },
+        { title: '9-3 · 结论补充', src: '9-3/index.html' },
+        { title: '10 · 售后词云', src: '10/page12.html' },
+        { title: '11 · 信任危机', src: '11/crisis.html' },
+        { title: '12 · 售后调查互动', src: '12/survey.html' },
+        { title: '13 · 学习资料', src: '13/learn.html' },
+        { title: '13-1 · 问题整理', src: '13-1/problems.html' },
+        { title: '14 · 收尾页', src: '14/index.html' },
+        { title: '15 · 终页', src: '15/2.html' }
+      ];
+
+      var stage = document.getElementById('slideStage');
+
+      var slideTitle = document.getElementById('slideTitle');
+      var pageChip = document.getElementById('pageChip');
+      var progressBar = document.getElementById('progressBar');
+      var progressTrack = document.getElementById('progressTrack');
+      var dots = document.getElementById('dots');
+      var current = readHashIndex();
+      var frames = Object.create(null);
+      var lastWheelTime = 0;
+      var touchStartY = 0;
+      var touchStartX = 0;
+
+      function pad(num) {
+        return String(num).padStart(2, '0');
+      }
+
+      function clampIndex(index) {
+        return Math.max(0, Math.min(slides.length - 1, index));
+      }
+
+      function readHashIndex() {
+        var match = location.hash.match(/slide-(\d+)/);
+        return clampIndex(match ? Number(match[1]) : 0);
+      }
+
+      function ensureFrame(index) {
+        if (index < 0 || index >= slides.length) return null;
+        if (frames[index]) return frames[index];
+
+        var iframe = document.createElement('iframe');
+        iframe.className = 'slide-frame';
+        iframe.title = slides[index].title;
+        iframe.loading = 'eager';
+        iframe.allow = 'fullscreen; autoplay; clipboard-read; clipboard-write';
+        iframe.src = slides[index].src;
+        iframe.dataset.index = String(index);
+        iframe.addEventListener('load', function () {
+          if (index === current) {
+            iframe.classList.add('is-loaded');
+          }
+        });
+        stage.appendChild(iframe);
+        frames[index] = iframe;
+        return iframe;
+      }
+
+      function trimFrames() {
+        Object.keys(frames).forEach(function (key) {
+          var index = Number(key);
+          if (Math.abs(index - current) > 1) {
+            frames[index].remove();
+            delete frames[index];
+          }
+        });
+      }
+
+      function updateFrames() {
+        ensureFrame(current - 1);
+        ensureFrame(current);
+        ensureFrame(current + 1);
+
+        Object.keys(frames).forEach(function (key) {
+          var index = Number(key);
+          var frame = frames[index];
+          frame.classList.toggle('is-active', index === current);
+          frame.classList.toggle('is-neighbor', index !== current);
+        });
+
+        trimFrames();
+      }
+
+      function renderDots() {
+        dots.innerHTML = '';
+        slides.forEach(function (slide, index) {
+          var dot = document.createElement('button');
+          dot.type = 'button';
+          dot.className = 'dot';
+          dot.title = slide.title;
+          dot.setAttribute('aria-label', '跳转到第 ' + (index + 1) + ' 页：' + slide.title);
+          dot.addEventListener('click', function () { goTo(index); });
+          dots.appendChild(dot);
+        });
+      }
+
+      function updateUI() {
+        slideTitle.textContent = slides[current].title;
+        pageChip.textContent = pad(current + 1) + ' / ' + pad(slides.length);
+        progressBar.style.width = ((current + 1) / slides.length * 100).toFixed(2) + '%';
+        progressTrack.setAttribute('aria-valuenow', String(current + 1));
+        Array.prototype.forEach.call(dots.children, function (dot, index) {
+          dot.classList.toggle('is-active', index === current);
+        });
+      }
+
+      function setHash(index) {
+        var nextHash = '#slide-' + index;
+        if (location.hash !== nextHash) {
+          history.replaceState(null, '', nextHash);
+        }
+      }
+
+      function goTo(index) {
+        var next = clampIndex(index);
+        if (next === current) return;
+        current = next;
+        updateFrames();
+        updateUI();
+        setHash(current);
+      }
+
+      function prev() {
+        goTo(current - 1);
+      }
+
+      function next() {
+        goTo(current + 1);
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+        } else {
+          document.exitFullscreen && document.exitFullscreen();
+        }
+      }
+
+      document.getElementById('prevBtn').addEventListener('click', prev);
+      document.getElementById('nextBtn').addEventListener('click', next);
+      document.getElementById('prevFloat').addEventListener('click', prev);
+      document.getElementById('nextFloat').addEventListener('click', next);
+      document.getElementById('hotspotPrev').addEventListener('click', prev);
+      document.getElementById('hotspotNext').addEventListener('click', next);
+      document.getElementById('fullscreenBtn').addEventListener('click', toggleFullscreen);
+
+      progressTrack.addEventListener('click', function (event) {
+        var rect = progressTrack.getBoundingClientRect();
+        var ratio = (event.clientX - rect.left) / rect.width;
+        goTo(Math.round(ratio * (slides.length - 1)));
+      });
+
+      window.addEventListener('keydown', function (event) {
+        var key = event.key;
+        if (['ArrowDown', 'ArrowRight', 'PageDown', ' '].indexOf(key) !== -1) {
+          event.preventDefault();
+          next();
+        } else if (['ArrowUp', 'ArrowLeft', 'PageUp'].indexOf(key) !== -1) {
+          event.preventDefault();
+          prev();
+        } else if (key === 'Home') {
+          event.preventDefault();
+          goTo(0);
+        } else if (key === 'End') {
+          event.preventDefault();
+          goTo(slides.length - 1);
+        } else if (key.toLowerCase() === 'f') {
+          toggleFullscreen();
+        }
+      });
+
+      window.addEventListener('wheel', function (event) {
+        var now = Date.now();
+        if (now - lastWheelTime < 520) return;
+        var absY = Math.abs(event.deltaY);
+        var absX = Math.abs(event.deltaX);
+        if (Math.max(absY, absX) < 32) return;
+        lastWheelTime = now;
+        if (absY >= absX) {
+          event.deltaY > 0 ? next() : prev();
+        } else {
+          event.deltaX > 0 ? next() : prev();
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchstart', function (event) {
+        if (!event.touches || !event.touches.length) return;
+        touchStartY = event.touches[0].clientY;
+        touchStartX = event.touches[0].clientX;
+      }, { passive: true });
+
+      window.addEventListener('touchend', function (event) {
+        if (!event.changedTouches || !event.changedTouches.length) return;
+        var dy = event.changedTouches[0].clientY - touchStartY;
+        var dx = event.changedTouches[0].clientX - touchStartX;
+        if (Math.max(Math.abs(dy), Math.abs(dx)) < 58) return;
+        if (Math.abs(dy) >= Math.abs(dx)) {
+          dy < 0 ? next() : prev();
+        } else {
+          dx < 0 ? next() : prev();
+        }
+      }, { passive: true });
+
+      window.addEventListener('hashchange', function () {
+        goTo(readHashIndex());
+      });
+
+      renderDots();
+      updateFrames();
+      updateUI();
+      setHash(current);
+
+    })();
+  </script>
+</body>
+</html>

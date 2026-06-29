@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Intel 13/14代缩肛 · 词云</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;600;700;800;900&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+
+        body{
+            width:100vw;height:100vh;overflow:hidden;clip-path:inset(0);will-change:transform;
+            font-family:'Nunito',sans-serif;
+            -webkit-font-smoothing:antialiased;
+            background:#08080a;
+            position:relative;cursor:default;
+        }
+
+        /* ═══ 背景微光 ═══ */
+        .bg-glow{position:fixed;border-radius:50%;pointer-events:none;z-index:0;filter:blur(120px);opacity:.18}
+        .glow1{width:600px;height:600px;top:-200px;left:-100px;background:radial-gradient(circle,rgba(79,195,247,.35),transparent)}
+        .glow2{width:500px;height:500px;bottom:-150px;right:-80px;background:radial-gradient(circle,rgba(149,117,205,.30),transparent)}
+        .glow3{width:400px;height:400px;top:40%;left:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(0,150,136,.22),transparent)}
+
+        /* ═══ 网格线 ═══ */
+        .grid{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.04;
+              background-image:linear-gradient(rgba(255,255,255,.3) 1px,transparent 1px),
+                               linear-gradient(90deg,rgba(255,255,255,.3) 1px,transparent 1px);
+              background-size:60px 60px}
+
+        /* ═══ 装饰球 ═══ */
+        .orb{position:absolute;border-radius:50%;pointer-events:none;z-index:4;will-change:transform}
+        .orb::after{content:'';position:absolute;top:12%;left:18%;width:35%;height:28%;border-radius:50%;background:rgba(255,255,255,.18);filter:blur(4px)}
+
+        .o-glass{background:radial-gradient(ellipse at 32% 28%,rgba(255,255,255,.12),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.10);box-shadow:0 6px 24px rgba(0,0,0,.30),inset 0 -3px 10px rgba(0,0,0,.20)}
+        .o-sky{background:radial-gradient(ellipse at 32% 28%,rgba(79,195,247,.22),rgba(79,195,247,.04));border:1px solid rgba(79,195,247,.16);box-shadow:0 6px 24px rgba(79,195,247,.06)}
+        .o-mint{background:radial-gradient(ellipse at 32% 28%,rgba(102,187,106,.20),rgba(102,187,106,.04));border:1px solid rgba(102,187,106,.14);box-shadow:0 6px 24px rgba(102,187,106,.05)}
+        .o-coral{background:radial-gradient(ellipse at 32% 28%,rgba(255,138,101,.20),rgba(255,138,101,.04));border:1px solid rgba(255,138,101,.14);box-shadow:0 6px 24px rgba(255,138,101,.05)}
+        .o-teal{background:radial-gradient(ellipse at 32% 28%,rgba(0,150,136,.20),rgba(0,150,136,.04));border:1px solid rgba(0,150,136,.14);box-shadow:0 6px 24px rgba(0,150,136,.05)}
+        .o-lav{background:radial-gradient(ellipse at 32% 28%,rgba(149,117,205,.20),rgba(149,117,205,.04));border:1px solid rgba(149,117,205,.14);box-shadow:0 6px 24px rgba(149,117,205,.05)}
+        .o-sun{background:radial-gradient(ellipse at 32% 28%,rgba(255,213,79,.18),rgba(255,213,79,.03));border:1px solid rgba(255,213,79,.14);box-shadow:0 6px 24px rgba(255,213,79,.05)}
+        .o-rose{background:radial-gradient(ellipse at 32% 28%,rgba(236,64,122,.18),rgba(236,64,122,.03));border:1px solid rgba(236,64,122,.12);box-shadow:0 6px 24px rgba(236,64,122,.05)}
+
+        /* ═══ 上升粒子 ═══ */
+        .bub{position:fixed;border-radius:50%;pointer-events:none;z-index:3;
+             background:radial-gradient(ellipse at 30% 25%,rgba(255,255,255,.18),rgba(255,255,255,.02));
+             border:1px solid rgba(255,255,255,.06);animation:rise linear infinite}
+        @keyframes rise{
+            0%{transform:translateY(0) translateX(0) scale(1);opacity:0}
+            6%{opacity:.35}
+            86%{opacity:.10}
+            100%{transform:translateY(-100vh) translateX(var(--dx,20px)) scale(.45);opacity:0}
+        }
+
+        /* ═══ 光标光晕 ═══ */
+        .glow{position:fixed;width:360px;height:360px;border-radius:50%;
+              background:radial-gradient(circle,rgba(255,255,255,.04) 0%,transparent 55%);
+              pointer-events:none;z-index:5;transform:translate(-50%,-50%);
+              will-change:left,top;transition:opacity .4s}
+
+        /* ═══ 拖拽线画布 ═══ */
+        #tethers{position:fixed;inset:0;z-index:9;pointer-events:none}
+
+        /* ═══ 右侧标注 — 浮动大字 ═══ */
+        .right-cap{position:absolute;z-index:15;pointer-events:none;
+                   font-family:'Nunito',sans-serif;text-align:center}
+        .right-cap .rc-main{font-size:clamp(32px,5.5vw,84px);font-weight:900;line-height:1.15;
+                            letter-spacing:10px;
+                            background:linear-gradient(135deg,#e0f7fa 10%,#4db6ac 90%);
+                            -webkit-background-clip:text;background-clip:text;
+                            -webkit-text-fill-color:transparent}
+
+        /* ═══ SVG 滤镜挂载点 ═══ */
+        #filterMount{position:fixed;width:0;height:0;pointer-events:none;z-index:-1}
+
+        /* ═══ 卡片 — 液态玻璃 ═══ */
+        .card{contain:layout style;position:absolute;border-radius:20px;border:1.5px solid;
+              will-change:transform;z-index:10;
+              opacity:0;transition:opacity .55s ease;
+              overflow:hidden;
+              }
+        .card::before{content:'';position:absolute;top:0;left:0;right:0;height:46%;
+              border-radius:18px 18px 0 0;
+              background:linear-gradient(180deg,rgba(255,255,255,.06),transparent);
+              pointer-events:none;z-index:1}
+        /* 玻璃光泽 (额外高光) */
+        .card-shine{position:absolute;inset:0;border-radius:18px;pointer-events:none;z-index:1;
+            background:radial-gradient(ellipse 70% 50% at 25% 15%,rgba(255,255,255,.08) 0%,transparent 70%)}
+        /* 边框辉光 */
+        .card-glow{position:absolute;inset:-4px;border-radius:22px;pointer-events:none;z-index:0;
+            background:radial-gradient(circle at 50% 50%,transparent 60%,rgba(140,220,255,.08) 80%,rgba(100,200,255,.04) 100%)}
+
+        /* ═══ 8 种卡片色 (深色主题) ═══ */
+        .t-sky{background:rgba(79,195,247,.08);border-color:rgba(79,195,247,.25);
+               box-shadow:0 8px 32px rgba(79,195,247,.06),inset 0 1px 0 rgba(255,255,255,.06);color:#b3e5fc}
+        .t-mint{background:rgba(102,187,106,.07);border-color:rgba(102,187,106,.22);
+                box-shadow:0 8px 32px rgba(102,187,106,.05),inset 0 1px 0 rgba(255,255,255,.06);color:#a5d6a7}
+        .t-coral{background:rgba(255,138,101,.07);border-color:rgba(255,138,101,.22);
+                 box-shadow:0 8px 32px rgba(255,138,101,.05),inset 0 1px 0 rgba(255,255,255,.06);color:#ffab91}
+        .t-teal{background:rgba(0,150,136,.08);border-color:rgba(0,150,136,.25);
+                box-shadow:0 8px 32px rgba(0,150,136,.08),inset 0 1px 0 rgba(255,255,255,.06);color:#80cbc4}
+        .t-lav{background:rgba(149,117,205,.07);border-color:rgba(149,117,205,.22);
+               box-shadow:0 8px 32px rgba(149,117,205,.05),inset 0 1px 0 rgba(255,255,255,.06);color:#b39ddb}
+        .t-sun{background:rgba(255,213,79,.08);border-color:rgba(255,213,79,.25);
+               box-shadow:0 8px 32px rgba(255,213,79,.05),inset 0 1px 0 rgba(255,255,255,.06);color:#ffe082}
+        .t-rose{background:rgba(236,64,122,.06);border-color:rgba(236,64,122,.20);
+                box-shadow:0 8px 32px rgba(236,64,122,.05),inset 0 1px 0 rgba(255,255,255,.06);color:#f48fb1}
+        .t-amber{background:rgba(255,167,38,.07);border-color:rgba(255,167,38,.22);
+                 box-shadow:0 8px 32px rgba(255,167,38,.05),inset 0 1px 0 rgba(255,255,255,.06);color:#ffcc80}
+
+        /* 峰值呼吸 */
+        .peak{border-width:2px;animation:pop 3s ease-in-out 1.2s infinite}
+        @keyframes pop{
+            0%,100%{box-shadow:0 8px 32px rgba(0,150,136,.08),inset 0 1px 0 rgba(255,255,255,.06)}
+            50%{box-shadow:0 8px 48px rgba(0,150,136,.22),inset 0 1px 0 rgba(255,255,255,.06),0 0 28px rgba(0,150,136,.10)}
+        }
+
+        /* ═══ 卡片内容 (词云) ═══ */
+        .c-word{display:flex;align-items:center;justify-content:center;white-space:nowrap;text-align:center}
+        .c-word .label{position:relative;z-index:2;pointer-events:none;font-weight:900;letter-spacing:1px;line-height:1.2}
+        .c-word .freq{position:relative;z-index:2;pointer-events:none;font-family:'DM Mono',monospace;font-size:10px;font-weight:500;opacity:.45;letter-spacing:.5px;margin-left:6px}
+        .c-word-xl{padding:18px 34px;border-radius:18px}
+        .c-word-xl .label{font-size:clamp(20px,2.2vw,34px)}
+        .c-word-lg{padding:14px 28px;border-radius:16px}
+        .c-word-lg .label{font-size:clamp(16px,1.6vw,26px)}
+        .c-word-md{padding:10px 22px;border-radius:14px}
+        .c-word-md .label{font-size:clamp(13px,1.2vw,19px)}
+        .c-word-sm{padding:7px 14px;border-radius:12px}
+        .c-word-sm .label{font-size:clamp(10px,0.9vw,14px)}
+        .c-word-sm .freq{display:none}
+
+        @media(max-width:640px){
+            .c-word-xl{padding:12px 20px;border-radius:14px}
+            .c-word-lg{padding:10px 16px;border-radius:12px}
+            .c-word-md{padding:8px 14px;border-radius:10px}
+            .c-word-sm{padding:5px 10px;border-radius:8px}
+            .card{border-radius:16px}
+        }
+    </style>
+</head>
+<body>
+
+<!-- ─── 背景 ─── -->
+<div class="bg-glow glow1"></div>
+<div class="bg-glow glow2"></div>
+<div class="bg-glow glow3"></div>
+<div class="grid"></div>
+
+
+<!-- ─── 装饰球 ─── -->
+<div class="orb o-sky"    style="width:100px;height:100px;top:7%;left:4%"></div>
+<div class="orb o-mint"   style="width:60px;height:60px;top:58%;right:6%"></div>
+<div class="orb o-coral"  style="width:75px;height:75px;bottom:10%;left:8%"></div>
+<div class="orb o-glass"  style="width:48px;height:48px;top:28%;right:14%"></div>
+<div class="orb o-teal"   style="width:55px;height:55px;bottom:22%;right:20%"></div>
+<div class="orb o-lav"    style="width:42px;height:42px;top:18%;left:28%"></div>
+<div class="orb o-sun"    style="width:65px;height:65px;bottom:32%;left:22%"></div>
+<div class="orb o-rose"   style="width:36px;height:36px;top:42%;right:6%"></div>
+<div class="orb o-glass"  style="width:90px;height:90px;bottom:5%;right:42%"></div>
+
+<!-- ─── 光标光晕 ─── -->
+<div class="glow" id="glow"></div>
+<canvas id="tethers"></canvas>
+
+<!-- ─── 右侧标注 ─── -->
+<div class="right-cap" id="rightCap">
+    <div class="rc-main">高频词云</div>
+</div>
+
+<!-- ─── 词云卡片 (JS 生成) ─── -->
+<div id="stage"></div>
+
+<script>
+(function() {
+
+  // ================================================================
+  //  1. 生成式 SVG 液态玻璃滤镜
+  // ================================================================
+  function createLiquidGlassFilter() {
+    const MAP_SIZE = 128;
+    const FILTER_ID = '__glass_filter__';
+    const xmlns = 'http://www.w3.org/2000/svg';
+    const xlinkns = 'http://www.w3.org/1999/xlink';
+
+    const svg = document.createElementNS(xmlns, 'svg');
+    svg.setAttribute('width', '0');
+    svg.setAttribute('height', '0');
+    const defs = document.createElementNS(xmlns, 'defs');
+
+    const filter = document.createElementNS(xmlns, 'filter');
+    filter.setAttribute('id', FILTER_ID);
+    filter.setAttribute('filterUnits', 'objectBoundingBox');
+    filter.setAttribute('color-interpolation-filters', 'sRGB');
+    filter.setAttribute('x', '0');
+    filter.setAttribute('y', '0');
+    filter.setAttribute('width', '1');
+    filter.setAttribute('height', '1');
+
+    const feImg = document.createElementNS(xmlns, 'feImage');
+    feImg.setAttribute('width', MAP_SIZE.toString());
+    feImg.setAttribute('height', MAP_SIZE.toString());
+    feImg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+    feImg.setAttribute('result', 'disp-map');
+
+    const feDisp = document.createElementNS(xmlns, 'feDisplacementMap');
+    feDisp.setAttribute('in', 'SourceGraphic');
+    feDisp.setAttribute('in2', 'disp-map');
+    feDisp.setAttribute('xChannelSelector', 'R');
+    feDisp.setAttribute('yChannelSelector', 'G');
+    feDisp.setAttribute('scale', '40');
+
+    filter.appendChild(feImg);
+    filter.appendChild(feDisp);
+    defs.appendChild(filter);
+    svg.appendChild(defs);
+    document.getElementById('filterMount').appendChild(svg);
+
+    // 生成 Canvas 位移贴图
+    const canvas = document.createElement('canvas');
+    canvas.width = MAP_SIZE;
+    canvas.height = MAP_SIZE;
+    const ctx = canvas.getContext('2d');
+    const w = MAP_SIZE, h = MAP_SIZE;
+    const data = new Uint8ClampedArray(w * h * 4);
+
+    function smoothEdge(a, b, t) {
+      t = Math.max(0, Math.min(1, (t - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    }
+    function length2(x, y) { return Math.sqrt(x * x + y * y); }
+    function roundedRectSDF(x, y, halfW, halfH, r) {
+      const qx = Math.abs(x) - halfW + r;
+      const qy = Math.abs(y) - halfH + r;
+      return Math.min(Math.max(qx, qy), 0) + length2(Math.max(qx, 0), Math.max(qy, 0)) - r;
+    }
+
+    let maxScale = 0;
+    const dxVals = new Float32Array(w * h);
+    const dyVals = new Float32Array(w * h);
+    let idx = 0;
+
+    const halfW = 0.42, halfH = 0.42, cornerR = 0.22;
+    const edgeWidth = 0.18, bulgeStrength = 0.28;
+
+    for (let py = 0; py < h; py++) {
+      for (let px = 0; px < w; px++) {
+        const u = px / w, v = py / h;
+        const dist = roundedRectSDF(u - 0.5, v - 0.5, halfW, halfH, cornerR);
+        const edgeFactor = 1 - smoothEdge(0, edgeWidth, dist + Math.min(halfW, halfH));
+        const scale = 1 - edgeFactor * bulgeStrength;
+        const dx = (u * scale + (1 - scale) * 0.5) * w - px;
+        const dy = (v * scale + (1 - scale) * 0.5) * h - py;
+        dxVals[idx] = dx; dyVals[idx] = dy;
+        if (Math.abs(dx) > maxScale) maxScale = Math.abs(dx);
+        if (Math.abs(dy) > maxScale) maxScale = Math.abs(dy);
+        idx++;
+      }
+    }
+    maxScale = Math.max(maxScale, 1);
+
+    let di = 0;
+    for (let i = 0; i < w * h; i++) {
+      data[di]     = Math.round((dxVals[i] / (maxScale * 2) + 0.5) * 255);
+      data[di + 1] = Math.round((dyVals[i] / (maxScale * 2) + 0.5) * 255);
+      data[di + 2] = 0;
+      data[di + 3] = 255;
+      di += 4;
+    }
+    ctx.putImageData(new ImageData(data, w, h), 0, 0);
+    feImg.setAttributeNS(xlinkns, 'href', canvas.toDataURL());
+    feDisp.setAttribute('scale', String((maxScale * 2) / (MAP_SIZE / 100) * 0.8));
+  }
+
+  // createLiquidGlassFilter(); // SVG filter removed — CSS-only glass effect
+
+  // ================================================================
+  //  2. 词云数据 (来自 wordcloud.html)
+  // ================================================================
+  const wordData = [
+    { text: '缩肛', count: 45, color: '#6cb4ee', cat: '核心话题' },
+    { text: 'CPU', count: 31, color: '#00ff55', cat: '硬件名词' },
+    { text: '电压', count: 29, color: '#6cb4ee', cat: '核心话题' },
+    { text: '看看', count: 28, color: '#a855f7', cat: '互动社交' },
+    { text: 'BIOS', count: 25, color: '#6cb4ee', cat: '核心话题' },
+    { text: '兄弟', count: 24, color: '#a855f7', cat: '互动社交' },
+    { text: '主板', count: 20, color: '#00ff55', cat: '硬件名词' },
+    { text: '降压', count: 17, color: '#6cb4ee', cat: '核心话题' },
+    { text: '笔记本', count: 17, color: '#00ff55', cat: '硬件名词' },
+    { text: '14900', count: 17, color: '#00ff55', cat: '硬件名词' },
+    { text: '频率', count: 15, color: '#00ff55', cat: '硬件名词' },
+    { text: '温度', count: 12, color: '#ff6b35', cat: '故障表现' },
+    { text: '大核', count: 12, color: '#00ff55', cat: '硬件名词' },
+    { text: 'QQ', count: 12, color: '#a855f7', cat: '互动社交' },
+    { text: '体质', count: 11, color: '#6cb4ee', cat: '核心话题' },
+    { text: '14600', count: 11, color: '#00ff55', cat: '硬件名词' },
+    { text: '定频', count: 10, color: '#6cb4ee', cat: '核心话题' },
+    { text: '闪退', count: 8, color: '#ff6b35', cat: '故障表现' },
+    { text: '私信', count: 7, color: '#a855f7', cat: '互动社交' },
+    { text: '售后', count: 6, color: '#ff6b35', cat: '故障表现' },
+    { text: '微码', count: 5, color: '#6cb4ee', cat: '核心话题' },
+    { text: '死机', count: 5, color: '#ff6b35', cat: '故障表现' },
+    { text: '防掉压', count: 4, color: '#6cb4ee', cat: '核心话题' },
+    { text: '蓝屏', count: 4, color: '#ff6b35', cat: '故障表现' }
+  ];
+
+  // ================================================================
+  //  3. 颜色 → 主题 class 映射
+  // ================================================================
+  function colorToTheme(hex) {
+    const map = {
+      '#6cb4ee': 't-sky',
+      '#ff6b35': 't-coral',
+      '#00ff55': 't-mint',
+      '#a855f7': 't-lav'
+    };
+    return map[hex] || 't-sky';
+  }
+
+  // ================================================================
+  //  4. 生成卡片 HTML
+  // ================================================================
+  const sorted = [...wordData].sort((a, b) => b.count - a.count);
+
+  // 根据频次确定大小等级
+  function getSizeClass(count) {
+    if (count >= 20) return 'c-word-xl';
+    if (count >= 12) return 'c-word-lg';
+    if (count >= 8) return 'c-word-md';
+    return 'c-word-sm';
+  }
+
+  // 环形布局参数 (百分比坐标)
+  const rings = [
+    { r: 42, count: 0, dz: 2.5 },  // 外圈：最大词
+    { r: 32, count: 0, dz: 0 },    // 中圈
+    { r: 22, count: 0, dz: -1.5 }  // 内圈：最小词
+  ];
+
+  // 按大小分配环
+  const ringAssignments = [];
+  sorted.forEach((d, i) => {
+    const cls = getSizeClass(d.count);
+    let ringIdx;
+    if (cls === 'c-word-xl') ringIdx = 0;
+    else if (cls === 'c-word-lg') ringIdx = 1;
+    else ringIdx = 2;
+    ringAssignments.push(ringIdx);
+    rings[ringIdx].count++;
+  });
+
+  // 计算每个环内卡片的角度位置
+  const ringAngles = rings.map(r => {
+    const angles = [];
+    const startAngle = -Math.PI / 2; // 从顶部开始
+    for (let i = 0; i < r.count; i++) {
+      angles.push(startAngle + (i / r.count) * Math.PI * 2);
+    }
+    return angles;
+  });
+
+  // 每个环的当前索引 (用于分配角度)
+  const ringIndices = [0, 0, 0];
+
+  const stage = document.getElementById('stage');
+
+  sorted.forEach((d, i) => {
+    const ri = ringAssignments[i];
+    const angle = ringAngles[ri][ringIndices[ri]++];
+    const ring = rings[ri];
+
+    const px = 50 + Math.cos(angle) * ring.r;
+    const py = 50 + Math.sin(angle) * ring.r;
+
+    const cls = getSizeClass(d.count);
+    const theme = colorToTheme(d.color);
+    const isPeak = d.count >= 29 ? ' peak' : '';
+
+    const el = document.createElement('div');
+    el.className = 'card c-word ' + cls + ' ' + theme + isPeak;
+    el.dataset.px = px.toFixed(1);
+    el.dataset.py = py.toFixed(1);
+    el.dataset.dz = ring.dz.toString();
+
+    // 玻璃光泽层
+    const shine = document.createElement('div');
+    shine.className = 'card-shine';
+    el.appendChild(shine);
+
+    // 辉光层
+    const glow = document.createElement('div');
+    glow.className = 'card-glow';
+    el.appendChild(glow);
+
+    // 文字
+    const label = document.createElement('span');
+    label.className = 'label';
+    label.textContent = d.text;
+    el.appendChild(label);
+
+    // 频次小标签 (除 sm 外)
+    if (cls !== 'c-word-sm') {
+      const freq = document.createElement('span');
+      freq.className = 'freq';
+      freq.textContent = d.count;
+      el.appendChild(freq);
+    }
+
+    stage.appendChild(el);
+  });
+
+  // ================================================================
+  //  5. 粒子
+  // ================================================================
+  !function(){
+    for(var i=0;i<22;i++){
+      var b=document.createElement('div');
+      b.className='bub';
+      var sz=3+Math.random()*7;
+      Object.assign(b.style,{
+        width:sz+'px',height:sz+'px',
+        left:Math.random()*100+'%',
+        animationDuration:(11+Math.random()*16)+'s',
+        animationDelay:(Math.random()*16)+'s',
+        '--dx':(Math.random()*70-35)+'px'
+      });
+      document.body.appendChild(b);
+    }
+  }();
+
+  // ================================================================
+  //  6. 物理常量
+  // ================================================================
+  var ATTRACT_R = 480;
+  var MAX_DISP  = 130;
+  var MIN_DIST  = 50;
+  var PULL_K    = 0.003;
+  var RETURN_K  = 0.0015;
+  var DAMP      = 0.92;
+  var FLOAT_A   = 10;
+  var FLOAT_S   = 0.0005;
+  var TILT_MAX  = 6;
+  var COLLIDE   = 0.08;
+  var ORB_ATTR  = 400;
+  var ORB_F     = 0.001;
+
+  // ================================================================
+  //  7. 状态
+  // ================================================================
+  var cards = [].slice.call(document.querySelectorAll('.card'));
+  var orbs  = [].slice.call(document.querySelectorAll('.orb'));
+  var glow  = document.getElementById('glow');
+  var canvas = document.getElementById('tethers');
+  var ctx = canvas.getContext('2d');
+  var mx=-9999, my=-9999, ww=innerWidth, wh=innerHeight;
+
+  var S = cards.map(function(el,i){
+    return {
+      el:el, px:parseFloat(el.dataset.px), py:parseFloat(el.dataset.py),
+      dz:parseFloat(el.dataset.dz)||0,
+      homeX:0, homeY:0, x:0, y:0, vx:0, vy:0,
+      phase:i*1.8+Math.random()*2, hw:0, hh:0,
+      _qX:NaN, _qY:NaN, _qSc:NaN, _qRx:NaN, _qRy:NaN, _qPa:NaN
+    };
+  });
+
+  var O = orbs.map(function(el,i){
+    return {el:el, homeX:0, homeY:0, x:0, y:0, vx:0, vy:0, phase:i*2.3+Math.random(), _qOx:NaN, _qOy:NaN};
+  });
+
+  var rightCap = document.getElementById('rightCap');
+  var R = {homeX:0, homeY:0, hw:0, hh:0, cx:0, cy:0, x:0, y:0, vx:0, vy:0, phase:Math.random()*6};
+
+  // ================================================================
+  //  8. 布局
+  // ================================================================
+  function layout(){
+    ww=innerWidth; wh=innerHeight;
+    canvas.width=ww; canvas.height=wh;
+
+    S.forEach(function(s){
+      var r=s.el.getBoundingClientRect();
+      s.hw=r.width/2; s.hh=r.height/2;
+      s.homeX=s.px/100*ww;
+      s.homeY=s.py/100*wh;
+      s.el.style.left=(s.homeX-s.hw)+'px';
+      s.el.style.top=(s.homeY-s.hh)+'px';
+      s.x=0;s.y=0;s.vx=0;s.vy=0;
+      s._qX=NaN;s._qY=NaN;s._qSc=NaN;s._qRx=NaN;s._qRy=NaN;s._qPa=NaN;
+    });
+
+    O.forEach(function(s){
+      var r=s.el.getBoundingClientRect();
+      s.homeX=r.left+r.width/2;
+      s.homeY=r.top+r.height/2;
+      s.x=0;s.y=0;s.vx=0;s.vy=0;
+    });
+
+    R.homeX=50/100*ww;
+    R.homeY=50/100*wh;
+    rightCap.style.left=(R.homeX-rightCap.offsetWidth/2)+'px';
+    rightCap.style.top=(R.homeY-rightCap.offsetHeight/2)+'px';
+    R.hw=rightCap.offsetWidth/2;
+    R.hh=rightCap.offsetHeight/2;
+    R.cx=R.homeX; R.cy=R.homeY;
+    R.x=0;R.y=0;R.vx=0;R.vy=0;
+  }
+  layout();
+  var _resizeTimer;
+  addEventListener('resize',function(){cancelAnimationFrame(_resizeTimer);_resizeTimer=requestAnimationFrame(layout);});
+
+  // 入场
+  (function(){
+    var _si=0,_sn=S.length;
+    setTimeout(function _next(){
+      if(_si<_sn){S[_si].el.style.opacity='1';_si++;}
+      if(_si<_sn)setTimeout(_next,90);
+    },120);
+  })();
+
+  // ================================================================
+  //  9. 输入
+  // ================================================================
+  addEventListener('mousemove',function(e){mx=e.clientX;my=e.clientY});
+  addEventListener('touchmove',function(e){
+    mx=e.touches[0].clientX;my=e.touches[0].clientY;
+  },{passive:true});
+  addEventListener('mouseleave',function(){mx=-9999;my=-9999});
+  addEventListener('touchend',function(){mx=-9999;my=-9999});
+
+  // ================================================================
+  //  10. 主循环
+  // ================================================================
+  var _hidden=false, _cf=0;
+  document.addEventListener('visibilitychange',function(){_hidden=document.hidden;});
+
+  !function tick(t){
+    if(_hidden){requestAnimationFrame(tick);return;}
+    glow.style.left=mx+'px';
+    glow.style.top=my+'px';
+    glow.style.opacity=mx>-9e3?1:0;
+
+    ctx.clearRect(0,0,ww,wh);
+
+    S.forEach(function(s){
+      var dx=mx-s.homeX;
+      var dy=my-s.homeY;
+      var dist=Math.sqrt(dx*dx+dy*dy);
+
+      if(dist<ATTRACT_R && dist>1){
+        var pull=1-dist/ATTRACT_R;
+        var raw=pull*MAX_DISP;
+        var safe=Math.max(0,dist-MIN_DIST);
+        var targetD=Math.min(raw,safe);
+
+        var nx=dx/dist, ny=dy/dist;
+        var tx=nx*targetD, ty=ny*targetD;
+
+        s.vx+=(tx-s.x)*PULL_K;
+        s.vy+=(ty-s.y)*PULL_K;
+      }else{
+        var fx=Math.cos(t*FLOAT_S+s.phase)*FLOAT_A;
+        var fy=Math.sin(t*FLOAT_S*1.15+s.phase)*FLOAT_A;
+        s.vx+=(fx-s.x)*RETURN_K;
+        s.vy+=(fy-s.y)*RETURN_K;
+      }
+
+      s.vx*=DAMP; s.vy*=DAMP;
+      s.x+=s.vx;  s.y+=s.vy;
+
+      var disp=Math.sqrt(s.x*s.x+s.y*s.y);
+      if(disp>MAX_DISP*1.15){
+        var r=MAX_DISP*1.15/disp;
+        s.x*=r; s.y*=r;
+        s.vx*=.3; s.vy*=.3;
+      }
+
+      var prox=(dist<ATTRACT_R&&dist>1)?(1-dist/ATTRACT_R):0;
+      var sc=1+prox*.09;
+      var rx=Math.max(-TILT_MAX,Math.min(TILT_MAX, s.vy*.28));
+      var ry=Math.max(-TILT_MAX,Math.min(TILT_MAX,-s.vx*.28));
+
+      /* 脏检测：仅值有显著变化时才更新 style，减少字符串分配 */
+      var _qX=Math.round(s.x*2)/2, _qY=Math.round(s.y*2)/2;
+      var _qRx=Math.round(rx*10)/10, _qRy=Math.round(ry*10)/10, _qSc=Math.round(sc*100)/100;
+      if(_qX!==s._qX||_qY!==s._qY||_qSc!==s._qSc||_qRx!==s._qRx||_qRy!==s._qRy){
+        s._qX=_qX; s._qY=_qY; s._qSc=_qSc; s._qRx=_qRx; s._qRy=_qRy;
+        s.el.style.transform=
+          'translate('+_qX+'px,'+_qY+'px)'+
+          ' scale('+_qSc+')'+
+          ' perspective(600px) rotateX('+_qRx+'deg) rotateY('+_qRy+'deg)';
+      }
+
+      if(prox>.08){
+        var _qPa=Math.round(prox*180)/1000;
+        if(_qPa!==s._qPa){
+          s._qPa=_qPa;
+          s.el.style.filter=
+            'drop-shadow(0 0 '+(5+prox*16)+'px rgba(255,255,255,'+_qPa+'))';
+        }
+      }else{
+        if(s._qPa>=0||isNaN(s._qPa)){
+          s._qPa=-1;
+          s.el.style.filter='';
+        }
+      }
+
+    });
+
+    /* 拖拽线 — 批量绘制 */
+    ctx.beginPath();
+    S.forEach(function(s){
+      if(Math.sqrt(s.x*s.x+s.y*s.y)>2){
+        ctx.moveTo(s.homeX,s.homeY);
+        ctx.lineTo(s.homeX+s.x,s.homeY+s.y);
+      }
+    });
+    ctx.strokeStyle='rgba(255,255,255,0.06)';
+    ctx.lineWidth=1;
+    ctx.stroke();
+
+    // 碰撞检测(每3帧)
+    if(++_cf%3===0){
+    for(var i=0;i<S.length;i++){
+      for(var j=i+1;j<S.length;j++){
+        var a=S[i], b=S[j];
+        /* 粗筛：中心距离超半宽+半高则跳过 */
+        var _dx=(a.homeX+a.x)-(b.homeX+b.x), _dy=(a.homeY+a.y)-(b.homeY+b.y);
+        if(Math.abs(_dx)>a.hw+b.hw || Math.abs(_dy)>a.hh+b.hh) continue;
+        var aL=a.homeX+a.x-a.hw, aR=a.homeX+a.x+a.hw;
+        var aT=a.homeY+a.y-a.hh, aB=a.homeY+a.y+a.hh;
+        var bL=b.homeX+b.x-b.hw, bR=b.homeX+b.x+b.hw;
+        var bT=b.homeY+b.y-b.hh, bB=b.homeY+b.y+b.hh;
+        var oL=Math.max(aL,bL), oR=Math.min(aR,bR);
+        var oT=Math.max(aT,bT), oB=Math.min(aB,bB);
+
+        if(oL<oR && oT<oB){
+          var oArea=(oR-oL)*(oB-oT);
+          var limit=Math.min(a.hw*a.hh*4, b.hw*b.hh*4)*COLLIDE;
+          if(oArea>limit){
+            var cxa=a.homeX+a.x, cya=a.homeY+a.y;
+            var cxb=b.homeX+b.x, cyb=b.homeY+b.y;
+            var dx=cxb-cxa, dy=cyb-cya;
+            var nd=Math.sqrt(dx*dx+dy*dy)||1;
+            var nx=dx/nd, ny=dy/nd;
+            var overRatio=oArea/limit;
+            var push=Math.min(0.75, 0.1+overRatio*0.18);
+            a.vx-=nx*push; a.vy-=ny*push;
+            b.vx+=nx*push; b.vy+=ny*push;
+            var sep=(overRatio-1)*1.25;
+            if(sep>0){
+              a.x-=nx*sep; a.y-=ny*sep;
+              b.x+=nx*sep; b.y+=ny*sep;
+            }
+          }
+        }
+      }
+    }
+
+    // 卡片 vs 右侧碰撞
+    S.forEach(function(s){
+      var sL=s.homeX+s.x-s.hw, sR=s.homeX+s.x+s.hw;
+      var sT=s.homeY+s.y-s.hh, sB=s.homeY+s.y+s.hh;
+      var cL=R.cx-R.hw, cR=R.cx+R.hw;
+      var cT=R.cy-R.hh, cB=R.cy+R.hh;
+      var oL=Math.max(sL,cL), oR=Math.min(sR,cR);
+      var oT=Math.max(sT,cT), oB=Math.min(sB,cB);
+      if(oL<oR && oT<oB){
+        var oArea=(oR-oL)*(oB-oT);
+        var sArea=s.hw*s.hh*4;
+        if(oArea>sArea*COLLIDE){
+          var scx=s.homeX+s.x, scy=s.homeY+s.y;
+          var dx=scx-R.cx, dy=scy-R.cy;
+          var nd=Math.sqrt(dx*dx+dy*dy)||1;
+          var nx=dx/nd, ny=dy/nd;
+          var over=oArea/(sArea*COLLIDE);
+          var push=Math.min(1.0, 0.15+over*0.25);
+          s.vx+=nx*push; s.vy+=ny*push;
+          var sep=(over-1)*1.5;
+          if(sep>0){ s.x+=nx*sep; s.y+=ny*sep; }
+        }
+      }
+    });
+
+    } // end collision frame skip
+
+    // 装饰球
+    O.forEach(function(s){
+      var dx=mx-s.homeX, dy=my-s.homeY;
+      var dist=Math.sqrt(dx*dx+dy*dy);
+      if(dist<ORB_ATTR&&dist>1){
+        var f=(1-dist/ORB_ATTR)*ORB_F;
+        s.vx+=dx*f; s.vy+=dy*f;
+      }
+      var fx=Math.cos(t*.0005+s.phase)*10;
+      var fy=Math.sin(t*.0006+s.phase)*10;
+      s.vx+=(fx-s.x)*.005;
+      s.vy+=(fy-s.y)*.005;
+      s.vx*=.93; s.vy*=.93;
+      s.x+=s.vx; s.y+=s.vy;
+      var d=Math.sqrt(s.x*s.x+s.y*s.y);
+      if(d>50){s.x=(s.x/d)*50;s.y=(s.y/d)*50;}
+      var _qOx=Math.round(s.x*4)/4,_qOy=Math.round(s.y*4)/4;if(_qOx!==s._qOx||_qOy!==s._qOy){s._qOx=_qOx;s._qOy=_qOy;s.el.style.transform='translate('+_qOx+'px,'+_qOy+'px)';}
+    });
+
+    // 右侧标注浮动
+    var rfx = Math.cos(t*FLOAT_S+R.phase)*12;
+    var rfy = Math.sin(t*FLOAT_S*1.2+R.phase)*12;
+    R.vx += (rfx - R.x) * RETURN_K;
+    R.vy += (rfy - R.y) * RETURN_K;
+    var rdx = mx-(R.homeX+R.x), rdy = my-(R.homeY+R.y);
+    var rd = Math.sqrt(rdx*rdx+rdy*rdy);
+    if(rd < ORB_ATTR && rd > 1) {
+      var rf = (1-rd/ORB_ATTR)*0.001;
+      R.vx += rdx*rf; R.vy += rdy*rf;
+    }
+    R.vx *= DAMP; R.vy *= DAMP;
+    R.x += R.vx; R.y += R.vy;
+    rightCap.style.transform = 'translate('+R.x+'px,'+R.y+'px)';
+    R.cx = R.homeX + R.x;
+    R.cy = R.homeY + R.y;
+
+    requestAnimationFrame(tick);
+  }(0);
+
+})();
+</script>
+
+</body>
+</html>

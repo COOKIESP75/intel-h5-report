@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Intel 售后调查 · 观众互动</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh; overflow: hidden; background: #050d14;
+  }
+
+  #bgCanvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .light-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    background:
+      radial-gradient(ellipse 1100px 600px at 20% 30%, rgba(100,200,255,0.07) 0%, transparent 70%),
+      radial-gradient(ellipse 800px 500px at 75% 60%, rgba(120,220,180,0.05) 0%, transparent 70%),
+      radial-gradient(ellipse 700px 400px at 30% 10%, rgba(180,220,255,0.04) 0%, transparent 60%);
+  }
+
+  .scene-3d {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    overflow: hidden;
+    perspective: 1800px;
+    perspective-origin: 50% 50%;
+  }
+
+  /* ================================================================
+     左侧：调查大标题
+     ================================================================ */
+  .headline {
+    position: absolute;
+    left: 7%;
+    top: 50%;
+    transform: translateY(-50%);
+    will-change: transform;
+    z-index: 6;
+    pointer-events: none;
+    max-width: 42vw;
+    transform-style: preserve-3d;
+  }
+
+  .headline-main {
+    font-size: clamp(28px, 3.4vw, 56px);
+    font-weight: 900;
+    line-height: 1.6;
+    color: #eaf5ff;
+    letter-spacing: 4px;
+    word-break: break-word;
+    transform-style: preserve-3d;
+    text-shadow:
+      0 2px 10px rgba(0,0,0,0.5),
+      0 0 70px rgba(150,210,255,0.18);
+  }
+
+  .char-3d {
+    display: inline-block;
+    transform-style: preserve-3d;
+    transition: transform 0.08s ease-out;
+    will-change: transform;
+  }
+
+  .quote-mark {
+    display: inline-block;
+    color: #6cb4ee;
+    text-shadow: 0 0 20px rgba(108,180,238,0.4);
+    transform-style: preserve-3d;
+  }
+
+  .headline-sub {
+    font-size: clamp(14px, 1.4vw, 22px);
+    font-weight: 300;
+    color: rgba(180,220,245,0.55);
+    letter-spacing: 5px;
+    line-height: 1.6;
+    margin-top: 24px;
+    transform-style: preserve-3d;
+  }
+
+  /* ================================================================
+     右侧：两张截图玻璃面板
+     ================================================================ */
+  .image-area {
+    position: fixed;
+    right: 3%;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 35vw;
+    max-width: 504px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    pointer-events: none;
+  }
+
+  .glass-pane {
+    position: relative;
+    width: 100%;
+    border-radius: 14px;
+    overflow: hidden;
+    background: linear-gradient(
+      145deg,
+      rgba(170, 220, 255, 0.25) 0%,
+      rgba(100, 180, 230, 0.14) 30%,
+      rgba(60, 140, 200, 0.08) 65%,
+      rgba(30, 90, 150, 0.05) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow:
+      0 8px 35px rgba(0,0,0,0.12),
+      inset 0 0 55px rgba(180, 220, 255, 0.05),
+      inset 0 1px 0 rgba(255, 255, 255, 0.15),
+      0 0 25px rgba(140, 210, 255, 0.04);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    will-change: transform, opacity;
+    transform-style: preserve-3d;
+  }
+
+  .glass-pane img {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+    opacity: 0.85;
+    mix-blend-mode: screen;
+    transition: opacity 0.6s ease;
+    transform: scale(1.01);
+  }
+
+  /* 玻璃顶部高光覆盖层 */
+  .glass-pane::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 40%;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.17) 0%,
+      rgba(255, 255, 255, 0.05) 45%,
+      transparent 100%
+    );
+    border-radius: 14px 14px 0 0;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* 顶部边缘高光线 */
+  .glass-pane::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 10%;
+    right: 10%;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.13),
+      transparent
+    );
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  /* 光泽扫掠 */
+  .glass-pane .gleam {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 14px;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .glass-pane .gleam::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -80%;
+    width: 45%;
+    height: 100%;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.09),
+      transparent
+    );
+    transform: skewX(-18deg);
+    animation: gleam-sweep 4.5s ease-in-out infinite;
+  }
+  @keyframes gleam-sweep {
+    0%   { left: -80%; }
+    50%  { left: -80%; }
+    100% { left: 180%; }
+  }
+
+  /* 每块玻璃各自的延迟 */
+  .glass-pane:nth-child(2) .gleam::before {
+    animation-delay: -2.2s;
+  }
+
+  @media (max-width: 1100px) {
+    .headline { max-width: 42vw; left: 5%; }
+    .headline-main { font-size: clamp(22px, 3vw, 40px); letter-spacing: 3px; }
+    .headline-sub { font-size: clamp(14px, 1.8vw, 22px); }
+    .image-area { width: 50vw; }
+  }
+
+  @media (max-width: 800px) {
+    .headline, .image-area { display: none; }
+    body::after {
+      content: '为了调查Intel用户售后人群遭遇的情况，我在社交媒体发布视频在评论区与观众们互动';
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      color: #e0f0f8;
+      font-size: 16px;
+      text-align: center;
+      padding: 20px 24px;
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.1);
+      z-index: 20;
+      font-weight: 300;
+      letter-spacing: 4px;
+      line-height: 1.6;
+    }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<div class="light-overlay"></div>
+
+<div class="scene-3d" id="scene3d">
+
+  <!-- 左侧大标题 -->
+  <div class="headline" id="headline">
+    <div class="headline-main" id="hlMain">为了调查intel用户售后人群遭遇的情况，我在社交媒体发布视频在评论区与观众们互动</div>
+  </div>
+
+  <!-- 右侧截图玻璃面板 -->
+  <div class="image-area" id="imageArea">
+    <div class="glass-pane" data-index="0">
+      <img src="ScreenShot_2026-05-09_145950_357.png" alt="评论区截图1" draggable="false">
+      <div class="gleam"></div>
+    </div>
+    <div class="glass-pane" data-index="1">
+      <img src="ScreenShot_2026-05-09_150011_093.png" alt="评论区截图2" draggable="false">
+      <div class="gleam"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function() {
+  // ============================================================
+  //  背景光线（同 learn.html）
+  // ============================================================
+  const bgCanvas = document.getElementById('bgCanvas');
+  const ctx = bgCanvas.getContext('2d');
+  let bw, bh;
+
+  function resizeBg() { bw = bgCanvas.width = innerWidth; bh = bgCanvas.height = innerHeight; }
+  resizeBg();
+  var _resizeTimer;
+  addEventListener('resize',function(){cancelAnimationFrame(_resizeTimer);_resizeTimer=requestAnimationFrame(resizeBg);});
+
+  const rays = [];
+  for (let i = 0; i < 6; i++) rays.push({
+    x: Math.random() * bw, y: Math.random() * bh * 0.5,
+    angle: (Math.random() - 0.5) * 0.3 - 0.1,
+    len: Math.random() * 500 + 300,
+    width: Math.random() * 100 + 50,
+    alpha: Math.random() * 0.02 + 0.008,
+    speed: (Math.random() - 0.5) * 0.0004,
+  });
+
+  var _hidden=false;
+  document.addEventListener('visibilitychange',function(){_hidden=document.hidden;});
+  function drawBg() {
+    ctx.clearRect(0, 0, bw, bh);
+    const g = ctx.createLinearGradient(0, 0, bw * 0.7, bh);
+    g.addColorStop(0, '#060f1a'); g.addColorStop(0.5, '#0a181d'); g.addColorStop(1, '#060d15');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, bw, bh);
+
+    var _now=performance.now();
+    rays.forEach(r => {
+      r.x += r.speed * 20;
+      if (r.x > bw + 300) r.x = -300;
+      if (r.x < -300) r.x = bw + 300;
+      r.angle += Math.sin(_now * 0.00008 + r.x * 0.005) * 0.0005;
+
+      const x1 = r.x, y1 = r.y;
+      const x2 = r.x + Math.cos(r.angle) * r.len, y2 = r.y + Math.sin(r.angle) * r.len;
+      const rg = ctx.createLinearGradient(x1, y1, x2, y2);
+      rg.addColorStop(0, `rgba(130,200,235,${r.alpha * 2})`);
+      rg.addColorStop(0.3, `rgba(100,180,215,${r.alpha})`);
+      rg.addColorStop(1, 'rgba(80,150,180,0)');
+
+      ctx.beginPath();
+      ctx.moveTo(x1 - r.width / 2, y1);
+      ctx.lineTo(x2 - r.width, y2);
+      ctx.lineTo(x2 + r.width, y2);
+      ctx.lineTo(x1 + r.width / 2, y1);
+      ctx.closePath();
+      ctx.fillStyle = rg;
+      ctx.fill();
+    });
+  }
+
+  // ============================================================
+  //  3D 透视鼠标跟随 — 字符级景深
+  // ============================================================
+  const hl = document.getElementById('headline');
+  const hlMain = document.getElementById('hlMain');
+  let mx = 0, my = 0, tx = 0, ty = 0;
+
+  // 将主标题每个字符包裹为独立 3D 元素
+  const mainText = hlMain.textContent;
+  hlMain.innerHTML = '';
+  const chars = [];
+  const quoteChars = ['"', '\u201C', '\u201D', '\uFF02'];
+  for (const ch of mainText) {
+    const span = document.createElement('span');
+    span.className = 'char-3d';
+    span.textContent = ch === ' ' ? '\u00A0' : ch;
+    if (quoteChars.includes(ch)) {
+      span.classList.add('quote-mark');
+      span.setAttribute('data-char', 'quote');
+    }
+    hlMain.appendChild(span);
+    chars.push(span);
+  }
+
+  addEventListener('mousemove', e => {
+    tx = (e.clientX / innerWidth) * 2 - 1;
+    ty = (e.clientY / innerHeight) * 2 - 1;
+  });
+  addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    tx = (t.clientX / innerWidth) * 2 - 1;
+    ty = (t.clientY / innerHeight) * 2 - 1;
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    const t = e.touches[0];
+    tx = (t.clientX / innerWidth) * 2 - 1;
+    ty = (t.clientY / innerHeight) * 2 - 1;
+  }, { passive: true });
+  addEventListener('touchend', () => { tx = 0; ty = 0; });
+
+  function anim() {
+    var _now=performance.now();
+    mx += (tx - mx) * 0.05;
+    my += (ty - my) * 0.05;
+
+    const rotY = 6 + mx * 7;
+    const rotX = -my * 4;
+    hl.style.transform = `translateY(-50%) perspective(1800px) rotateY(${rotY}deg) rotateX(${rotX}deg)`;
+
+    const total = chars.length;
+    chars.forEach((el, i) => {
+      if (!el) return;
+      const isQuote = el.getAttribute('data-char') === 'quote';
+      const pos = total <= 1 ? 0 : (i / (total - 1)) * 2 - 1;
+      const waveZ = (1 - pos * pos) * 40;
+      const mouseZ = mx * pos * -15;
+      const tZ = waveZ + mouseZ;
+      const charRotY = mx * pos * 6;
+      const charRotX = my * (1 - Math.abs(pos)) * -3;
+
+      let transform = `translateZ(${tZ}px) rotateY(${charRotY}deg) rotateX(${charRotX}deg)`;
+
+      if (isQuote) {
+        const floatY = Math.sin(_now * 0.003 + i) * 3;
+        transform += ` translateY(${floatY}px)`;
+        el.style.color = '#6cb4ee';
+        el.style.textShadow = `0 0 ${15 + mx * 8}px rgba(108,180,238,0.5)`;
+      }
+
+      el.style.transform = transform;
+    });
+  }
+  addEventListener('mouseleave', () => { tx = 0; ty = 0; });
+
+  // ============================================================
+  //  右侧玻璃面板 3D 鼠标跟随
+  // ============================================================
+  const panes = document.querySelectorAll('.glass-pane');
+  function animatePanes() {
+    panes.forEach((pane, i) => {
+      const offset = (i - 0.5) * 0.5;
+      const pRotY = -mx * 3 + offset * 2;
+      const pRotX = my * 2;
+      const pZ = mx * -8 + offset * 15;
+      pane.style.transform = `perspective(1800px) rotateY(${pRotY}deg) rotateX(${pRotX}deg) translateZ(${pZ}px)`;
+    });
+  }
+
+  function _tick() {
+    if (_hidden) { requestAnimationFrame(_tick); return; }
+    drawBg();
+    anim();
+    animatePanes();
+    requestAnimationFrame(_tick);
+  }
+  _tick();
+
+})();
+</script>
+</body>
+</html>

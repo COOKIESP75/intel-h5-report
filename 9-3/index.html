@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Intel 13/14代处理器缩缸调查 · 操作方式与散热分析</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh;
+    background: #050d14;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+
+  #bgCanvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .light-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    background:
+      radial-gradient(ellipse 1100px 600px at 20% 30%, rgba(100,200,255,0.07) 0%, transparent 70%),
+      radial-gradient(ellipse 800px 500px at 75% 60%, rgba(120,220,180,0.05) 0%, transparent 70%),
+      radial-gradient(ellipse 700px 400px at 30% 10%, rgba(180,220,255,0.04) 0%, transparent 60%);
+  }
+
+  .page-container {
+    position: relative;
+    z-index: 5;
+    width: 100%;
+    max-width: 1400px;
+    display: flex;
+    flex-direction: column;
+    gap: 36px;
+  }
+
+  .page-header {
+    text-align: center;
+    padding: 10px 0 6px;
+  }
+
+  .page-header h1 {
+    font-size: clamp(22px, 3vw, 42px);
+    font-weight: 900;
+    color: #eaf5ff;
+    letter-spacing: 4px;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.5), 0 0 70px rgba(150,210,255,0.12);
+  }
+
+  .page-header .sub {
+    font-size: clamp(13px, 1.2vw, 18px);
+    font-weight: 300;
+    color: rgba(180,220,245,0.45);
+    letter-spacing: 6px;
+    margin-top: 10px;
+  }
+
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    width: 100%;
+  }
+
+  @media (max-width: 1000px) {
+    .charts-grid { grid-template-columns: 1fr; }
+  }
+
+  .chart-card {
+    background: rgba(10, 25, 40, 0.65);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(100, 200, 255, 0.12);
+    border-radius: 16px;
+    padding: 28px 24px 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.04);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    transform-style: preserve-3d;
+  }
+
+  .chart-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 30px 80px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.06);
+    border-color: rgba(100, 200, 255, 0.25);
+  }
+
+  .chart-card h2 {
+    font-size: clamp(15px, 1.3vw, 20px);
+    font-weight: 700;
+    color: #c8e2f5;
+    letter-spacing: 2px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(100, 200, 255, 0.08);
+  }
+
+  .chart-card .chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 380px;
+  }
+
+  .chart-card .chart-wrap canvas {
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  @media (max-width: 600px) {
+    .chart-card .chart-wrap { height: 300px; }
+    .chart-card { padding: 18px 14px 14px; }
+    body { padding: 20px 10px; }
+  }
+
+  .page-footer {
+    text-align: center;
+    padding: 10px 0 4px;
+  }
+
+  .page-footer p {
+    font-size: 12px;
+    font-weight: 300;
+    color: rgba(180,220,245,0.25);
+    letter-spacing: 2px;
+  }
+
+  .chart-card {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  .chart-card.visible {
+    opacity: 1;
+    transition: opacity 0.7s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+  }
+
+  .page-header {
+    transition: opacity 0.7s ease;
+    transform-style: preserve-3d;
+  }
+
+  .chart-card { transform-style: preserve-3d; }
+  .chart-card .chart-wrap { transform-style: preserve-3d; }
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<div class="light-overlay"></div>
+
+<div class="page-container">
+
+  <div class="page-header">
+    <h1>Intel 13/14代处理器缩缸调查 · 操作方式与散热分析</h1>
+    <div class="sub">基于社区案例统计 · 估计值仅供参考</div>
+  </div>
+
+  <div class="charts-grid">
+
+    <!-- ============================================================
+         图表1：用户操作方式 vs 缩缸比例（分组柱状图）
+         ============================================================ -->
+    <div class="chart-card" id="card1">
+      <h2>▎用户操作方式 vs 缩缸比例</h2>
+      <div class="chart-wrap">
+        <canvas id="chart1"></canvas>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         图表2：散热类型与缩缸关系（堆叠柱状图）
+         ============================================================ -->
+    <div class="chart-card" id="card2">
+      <h2>▎散热类型与缩缸关系</h2>
+      <div class="chart-wrap">
+        <canvas id="chart2"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // ============================================================
+  //  背景光线
+  // ============================================================
+  const bgCanvas = document.getElementById('bgCanvas');
+  const ctx = bgCanvas.getContext('2d');
+  let bw, bh;
+
+  function resizeBg() { bw = bgCanvas.width = innerWidth; bh = bgCanvas.height = innerHeight; }
+  resizeBg();
+  var _resizeTimer;
+  addEventListener('resize',function(){cancelAnimationFrame(_resizeTimer);_resizeTimer=requestAnimationFrame(resizeBg);});
+
+  const rays = [];
+  for (let i = 0; i < 6; i++) rays.push({
+    x: Math.random() * bw, y: Math.random() * bh * 0.5,
+    angle: (Math.random() - 0.5) * 0.3 - 0.1,
+    len: Math.random() * 500 + 300,
+    width: Math.random() * 100 + 50,
+    alpha: Math.random() * 0.02 + 0.008,
+    speed: (Math.random() - 0.5) * 0.0004,
+  });
+
+  var _hidden=false;
+  document.addEventListener('visibilitychange',function(){_hidden=document.hidden;});
+  function drawBg() {
+    if(_hidden){requestAnimationFrame(drawBg);return;}
+    ctx.clearRect(0, 0, bw, bh);
+    const g = ctx.createLinearGradient(0, 0, bw * 0.7, bh);
+    g.addColorStop(0, '#060f1a'); g.addColorStop(0.5, '#0a181d'); g.addColorStop(1, '#060d15');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, bw, bh);
+
+    rays.forEach(r => {
+      r.x += r.speed * 20;
+      if (r.x > bw + 300) r.x = -300;
+      if (r.x < -300) r.x = bw + 300;
+      r.angle += Math.sin(performance.now() * 0.00008 + r.x * 0.005) * 0.0005;
+
+      const x1 = r.x, y1 = r.y;
+      const x2 = r.x + Math.cos(r.angle) * r.len, y2 = r.y + Math.sin(r.angle) * r.len;
+      const rg = ctx.createLinearGradient(x1, y1, x2, y2);
+      rg.addColorStop(0, `rgba(130,200,235,${r.alpha * 2})`);
+      rg.addColorStop(0.3, `rgba(100,180,215,${r.alpha})`);
+      rg.addColorStop(1, 'rgba(80,150,180,0)');
+
+      ctx.beginPath();
+      ctx.moveTo(x1 - r.width / 2, y1);
+      ctx.lineTo(x2 - r.width, y2);
+      ctx.lineTo(x2 + r.width, y2);
+      ctx.lineTo(x1 + r.width / 2, y1);
+      ctx.closePath();
+      ctx.fillStyle = rg;
+      ctx.fill();
+    });
+    requestAnimationFrame(drawBg);
+  }
+  drawBg();
+
+  // ============================================================
+  //  入场动画
+  // ============================================================
+  const cards = document.querySelectorAll('.chart-card');
+  cards.forEach((card, i) => {
+    setTimeout(() => { card.classList.add('visible'); }, 200 + i * 300);
+  });
+
+  // ============================================================
+  //  3D 透视鼠标跟随
+  // ============================================================
+  const pageContainer = document.querySelector('.page-container');
+  const pageHeader = document.querySelector('.page-header');
+  let mx = 0, my = 0, tx = 0, ty = 0;
+
+  addEventListener('mousemove', e => {
+    tx = (e.clientX / innerWidth) * 2 - 1;
+    ty = (e.clientY / innerHeight) * 2 - 1;
+  });
+  addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    tx = (t.clientX / innerWidth) * 2 - 1;
+    ty = (t.clientY / innerHeight) * 2 - 1;
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    const t = e.touches[0];
+    tx = (t.clientX / innerWidth) * 2 - 1;
+    ty = (t.clientY / innerHeight) * 2 - 1;
+  }, { passive: true });
+  addEventListener('touchend', () => { tx = 0; ty = 0; });
+  addEventListener('mouseleave', () => { tx = 0; ty = 0; });
+
+  function animate3d() {
+    mx += (tx - mx) * 0.05;
+    my += (ty - my) * 0.05;
+
+    cards.forEach((card, i) => {
+      const rotY = mx * (6 + i * 1.5);
+      const rotX = my * (-3 - i);
+      const offsetX = mx * (2 + i);
+      const offsetY = my * (-1 - i * 0.5);
+      card.style.transform = card.classList.contains('visible')
+        ? `perspective(1400px) rotateY(${rotY}deg) rotateX(${rotX}deg) translateY(${offsetY}px)`
+        : '';
+    });
+
+    if (pageHeader) {
+      pageHeader.style.transform = `perspective(1400px) rotateY(${mx * 2}deg) rotateX(${my * -1}deg)`;
+    }
+
+    requestAnimationFrame(animate3d);
+  }
+  animate3d();
+
+  // ============================================================
+  //  Chart.js 全局配置
+  // ============================================================
+  Chart.defaults.color = 'rgba(180, 210, 235, 0.7)';
+  Chart.defaults.borderColor = 'rgba(100, 180, 220, 0.12)';
+  Chart.defaults.font.family = "'Noto Sans SC', 'Microsoft YaHei', sans-serif";
+
+  // ============================================================
+  //  图表1：操作方式 vs 缩缸比例（分组柱状图）
+  // ============================================================
+  const ctx1 = document.getElementById('chart1').getContext('2d');
+
+  const opLabels = ['默频默认电压', '默频降压', '手动超频', '仅开XMP', '定频定压\n谨慎设置', 'offset降压\n合理'];
+  // 缩缸比率（%）
+  const shrinkPcts  = [70, 25, 80, 40, 15, 10];
+  const unshrinkPcts = [30, 75, 20, 60, 85, 90];
+  // 用于 tooltip 显示案例数
+  const totalCases = [20, 20, 25, 20, 20, 20];
+  const shrinkNums = [14,  5, 20,  8,  3,  2];
+
+  // 颜色映射：高比率→红，低比率→绿
+  function barColor(pct) {
+    if (pct >= 70) return 'rgba(255, 70, 60, 0.85)';
+    if (pct >= 40) return 'rgba(255, 170, 40, 0.85)';
+    if (pct >= 20) return 'rgba(250, 210, 50, 0.80)';
+    return 'rgba(0, 210, 140, 0.80)';
+  }
+  function barBorder(pct) {
+    if (pct >= 70) return 'rgba(255, 70, 60, 1)';
+    if (pct >= 40) return 'rgba(255, 170, 40, 1)';
+    if (pct >= 20) return 'rgba(250, 210, 50, 1)';
+    return 'rgba(0, 210, 140, 1)';
+  }
+
+  const shrinkColors = shrinkPcts.map(p => barColor(p));
+  const shrinkBorders = shrinkPcts.map(p => barBorder(p));
+
+  new Chart(ctx1, {
+    type: 'bar',
+    data: {
+      labels: opLabels,
+      datasets: [
+        {
+          label: '缩缸比例',
+          data: shrinkPcts,
+          backgroundColor: shrinkColors,
+          borderColor: shrinkBorders,
+          borderWidth: 1,
+          borderRadius: 3,
+        },
+        {
+          label: '未缩比例',
+          data: unshrinkPcts,
+          backgroundColor: 'rgba(40, 80, 120, 0.3)',
+          borderColor: 'rgba(80, 140, 180, 0.15)',
+          borderWidth: 1,
+          borderRadius: 3,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: {
+            color: '#b0d4ee',
+            font: { size: 13, weight: '500' },
+            padding: 20,
+            usePointStyle: true,
+            pointStyle: 'rectRounded',
+          }
+        },
+        tooltip: {
+          backgroundColor: 'rgba(5, 13, 20, 0.92)',
+          titleColor: '#eaf5ff',
+          bodyColor: '#b0d4ee',
+          borderColor: 'rgba(100, 200, 255, 0.2)',
+          borderWidth: 1,
+          padding: 12,
+          cornerRadius: 8,
+          callbacks: {
+            afterTitle: function(items) {
+              const idx = items[0].dataIndex;
+              return opLabels[idx].replace('\n', '');
+            },
+            label: function(context) {
+              return context.dataset.label + ': ' + context.raw + '%';
+            },
+            afterLabel: function(context) {
+              const idx = context.dataIndex;
+              if (context.datasetIndex === 0) {
+                return ' 案例：' + shrinkNums[idx] + '/' + totalCases[idx] + ' 人缩缸';
+              }
+              return ' 案例：' + (totalCases[idx] - shrinkNums[idx]) + '/' + totalCases[idx] + ' 人未缩';
+            }
+          }
+        },
+        datalabels: {
+          display: function(context) {
+            return context.datasetIndex === 0;
+          },
+          color: '#eaf5ff',
+          font: { weight: 'bold', size: 14 },
+          anchor: 'end',
+          align: 'end',
+          offset: 2,
+          formatter: function(value) {
+            return value + '%';
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: {
+            font: { size: 11, weight: '500' },
+            maxRotation: 0,
+          }
+        },
+        y: {
+          beginAtZero: true,
+          max: 100,
+          grid: { color: 'rgba(100, 180, 220, 0.08)' },
+          title: {
+            display: true,
+            text: '缩缸比例（%）',
+            color: 'rgba(180, 210, 235, 0.5)',
+            font: { size: 12 }
+          },
+          ticks: {
+            stepSize: 20,
+            font: { size: 11 },
+            callback: function(value) { return value + '%'; }
+          }
+        }
+      },
+      animation: {
+        duration: 1400,
+        easing: 'easeOutQuart'
+      }
+    },
+    plugins: [ChartDataLabels, {
+      id: 'barValueLabels',
+      afterDatasetsDraw(chart) {
+        const ctx = chart.ctx;
+        const ds = chart.data.datasets;
+        const meta = chart.getDatasetMeta(0);
+        if (!meta.data || !meta.data.length) return;
+
+        // 在缩缸柱子上额外标注 "缩缸率"
+        meta.data.forEach((bar, idx) => {
+          const val = ds[0].data[idx];
+
+          // 柱子顶部小标签
+          ctx.fillStyle = val >= 40 ? 'rgba(255,220,200,0.9)' : 'rgba(180,230,210,0.9)';
+          ctx.font = '11px "Noto Sans SC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+
+          // 显示: "缩缸率 XX%"
+          const label = '↓ 缩缸率 ' + val + '%';
+          ctx.fillText(label, bar.x, bar.y - 32);
+        });
+      }
+    }]
+  });
+
+  // ============================================================
+  //  图表2：散热类型与缩缸关系（堆叠柱状图）
+  // ============================================================
+  const ctx2 = document.getElementById('chart2').getContext('2d');
+
+  const coolingLabels  = ['水冷', '风冷', '笔记本'];
+  const shrinkCool     = [15, 6, 6];
+  const unshrinkCool   = [10, 6, 2];
+  const totalCool      = [25, 12, 8];
+
+  // tooltip 文本
+  const detailMap2 = {
+    '水冷':   '240/360水冷用户 · 高压高温下缩缸风险较高',
+    '风冷':   '顶级/中端风冷用户',
+    '笔记本': '移动端散热受限 · 高温持续时间长',
+  };
+
+  new Chart(ctx2, {
+    type: 'bar',
+    data: {
+      labels: coolingLabels,
+      datasets: [
+        {
+          label: '缩缸',
+          data: shrinkCool,
+          backgroundColor: 'rgba(255, 70, 60, 0.8)',
+          borderColor: 'rgba(255, 70, 60, 1)',
+          borderWidth: 1,
+          borderRadius: 2,
+        },
+        {
+          label: '未缩',
+          data: unshrinkCool,
+          backgroundColor: 'rgba(0, 210, 160, 0.7)',
+          borderColor: 'rgba(0, 210, 160, 0.9)',
+          borderWidth: 1,
+          borderRadius: 2,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: {
+          stacked: true,
+          grid: { display: false },
+          ticks: {
+            font: { size: 13, weight: '500' },
+          }
+        },
+        y: {
+          stacked: true,
+          beginAtZero: true,
+          max: 30,
+          grid: { color: 'rgba(100, 180, 220, 0.08)' },
+          title: {
+            display: true,
+            text: '案例数（例）',
+            color: 'rgba(180, 210, 235, 0.5)',
+            font: { size: 12 }
+          },
+          ticks: { stepSize: 5, font: { size: 11 } }
+        }
+      },
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: {
+            color: '#b0d4ee',
+            font: { size: 13, weight: '500' },
+            padding: 20,
+            usePointStyle: true,
+            pointStyle: 'rectRounded',
+          }
+        },
+        tooltip: {
+          backgroundColor: 'rgba(5, 13, 20, 0.92)',
+          titleColor: '#eaf5ff',
+          bodyColor: '#b0d4ee',
+          borderColor: 'rgba(100, 200, 255, 0.2)',
+          borderWidth: 1,
+          padding: 12,
+          cornerRadius: 8,
+          callbacks: {
+            label: function(context) {
+              return context.dataset.label + ': ' + context.raw + ' 例';
+            },
+            afterLabel: function(context) {
+              const idx = context.dataIndex;
+              const total = totalCool[idx];
+              const shr = shrinkCool[idx];
+              const pct = Math.round(shr / total * 100);
+              if (context.datasetIndex === 1) {
+                return '缩缸率 ' + pct + '% (' + shr + '/' + total + ')';
+              }
+              return '';
+            },
+            footer: function(items) {
+              const idx = items[0].dataIndex;
+              return detailMap2[coolingLabels[idx]] || '';
+            }
+          }
+        }
+      },
+      animation: {
+        duration: 1200,
+        easing: 'easeOutQuart'
+      }
+    },
+    plugins: [{
+      id: 'stackedBarLabels',
+      afterDatasetsDraw(chart) {
+        const ctx = chart.ctx;
+        const meta0 = chart.getDatasetMeta(0);
+        if (!meta0.data || !meta0.data.length) return;
+
+        const chartArea = chart.chartArea;
+        const bottom = chartArea.bottom;
+
+        meta0.data.forEach((bar, idx) => {
+          const shr = chart.data.datasets[0].data[idx];
+          const total = totalCool[idx];
+          const pct = Math.round(shr / total * 100);
+          const segTop = bar.y;
+          const segHeight = bottom - segTop;
+
+          // ===== 缩缸数和比例 — 居中于红色段内部 =====
+          ctx.save();
+          ctx.fillStyle = '#fff';
+          ctx.font = 'bold 15px "Noto Sans SC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.shadowColor = 'rgba(0,0,0,0.3)';
+          ctx.shadowBlur = 4;
+          ctx.fillText(`${shr}例 (${pct}%)`, bar.x, segTop + segHeight / 2);
+          ctx.restore();
+
+          // ===== 顶部标注总数 =====
+          const meta1 = chart.getDatasetMeta(1);
+          const overallTop = meta1.data?.[idx] ? meta1.data[idx].y : segTop;
+          ctx.save();
+          ctx.fillStyle = 'rgba(180, 210, 235, 0.65)';
+          ctx.font = '12px "Noto Sans SC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(`共计 ${total} 例`, bar.x, overallTop - 5);
+          ctx.restore();
+        });
+      }
+    }]
+  });
+
+})();
+</script>
+</body>
+</html>

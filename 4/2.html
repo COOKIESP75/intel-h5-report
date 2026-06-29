@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>i7-14700KF · IMC 衰退记</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;700;900&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh; overflow: hidden; background: #050d14;
+  }
+  #bgCanvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  .light-overlay {
+    position: fixed; inset: 0; pointer-events: none; z-index: 1;
+    background:
+      radial-gradient(ellipse 1100px 600px at 20% 30%, rgba(100,200,255,0.07) 0%, transparent 70%),
+      radial-gradient(ellipse 800px 500px at 75% 60%, rgba(120,220,180,0.05) 0%, transparent 70%),
+      radial-gradient(ellipse 700px 400px at 30% 10%, rgba(180,220,255,0.04) 0%, transparent 60%);
+  }
+  .scene-3d { position: fixed; inset: 0; z-index: 2; overflow: hidden; }
+  .perspective-wrapper {
+    width: 100%; height: 100%;
+    perspective: 1800px;
+    perspective-origin: 50% 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4%;
+    padding: 0 5%;
+    transform-style: preserve-3d;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+  }
+
+  /* 左侧：标题文字 */
+  .headline {
+    flex: 1; max-width: 50%;
+    will-change: transform; z-index: 6; pointer-events: none;
+    transform-style: preserve-3d;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    position: relative;
+  }
+  .headline-main {
+    font-size: clamp(22px, 2.4vw, 44px);
+    font-weight: 700; line-height: 1.7;
+    color: #eaf5ff; letter-spacing: 3px;
+    word-break: break-word; transform-style: preserve-3d;
+    text-shadow: 0 4px 16px rgba(0,0,0,0.7), 0 0 80px rgba(150,210,255,0.2);
+  }
+  .char-hl-blue { color: #77bbff; text-shadow: 0 0 20px rgba(100,180,255,0.3); }
+  .char-hl-red { color: #ff8888; text-shadow: 0 0 20px rgba(255,100,100,0.25); }
+  .char-hl-green { color: #66eeaa; text-shadow: 0 0 20px rgba(80,255,160,0.2); }
+  .char-hl-yellow { color: #ffcc44; text-shadow: 0 0 20px rgba(255,200,50,0.25); }
+
+  /* 右侧：三卡布局 */
+  .right-col {
+    flex: 1; max-width: 675px;
+    z-index: 20; pointer-events: none;
+    transform-style: preserve-3d;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    display: flex; flex-direction: column;
+    gap: 12px;
+    max-height: 92vh;
+    overflow: visible auto;
+    scrollbar-width: none;
+  }
+  .right-col::-webkit-scrollbar { display: none; }
+  .r-card {
+    border-radius: 12px;
+    box-shadow:
+      0 8px 28px rgba(0,0,0,0.30),
+      0 0 0 0.5px rgba(255,255,255,0.10) inset,
+      0 1px 2px rgba(255,255,255,0.06) inset;
+    background: rgba(255,255,255,0.04);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    transform-style: preserve-3d;
+    will-change: transform;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    position: relative;
+  }
+  /* 实时液态边框 — ::after 提供动态 gradient 描边 */
+  .r-card::after {
+    content: ''; position: absolute; inset: 0;
+    border-radius: inherit; z-index: 2;
+    pointer-events: none;
+    padding: 1px;
+    background: linear-gradient(
+      var(--ga, 135deg),
+      rgba(255,255,255,0.0) 0%,
+      rgba(255,255,255,var(--g1a, 0.05)) var(--g1p, 28%),
+      rgba(255,255,255,var(--g2a, 0.18)) var(--g2p, 52%),
+      rgba(255,255,255,0.0) 100%
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
+  /* 第二层液态边框 — overlay 叠加高光 */
+  .glass-overlay {
+    position: absolute; inset: 0;
+    border-radius: inherit; z-index: 3;
+    pointer-events: none; mix-blend-mode: overlay;
+    padding: 1.5px;
+    background: linear-gradient(
+      var(--ga, 135deg),
+      rgba(255,255,255,0.0) 0%,
+      rgba(255,255,255,0.10) 22%,
+      rgba(255,255,255,0.30) 48%,
+      rgba(255,255,255,0.0) 100%
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0.5;
+  }
+  .r-card:hover {
+    box-shadow:
+      0 12px 40px rgba(0,0,0,0.45),
+      0 0 0 0.5px rgba(255,255,255,0.20) inset,
+      0 1px 3px rgba(255,255,255,0.10) inset;
+  }
+
+  /* ========== OC 超频记录卡片 ========== */
+  .oc-card {
+    padding: 14px 16px;
+    flex-shrink: 0;
+  }
+  .oc-card .oc-title {
+    text-align: center;
+    font-size: clamp(12px, 0.65vw, 15px);
+    font-weight: 500; letter-spacing: 3px;
+    color: rgba(255,255,255,0.45);
+    margin-bottom: 8px;
+  }
+  .oc-card table {
+    width: 100%; border-collapse: separate; border-spacing: 0;
+    font-size: clamp(11px, 0.6vw, 14px);
+    color: rgba(255,255,255,0.85);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .oc-card thead th {
+    text-align: center; padding: 7px 8px;
+    font-weight: 500; font-size: clamp(10px, 0.55vw, 13px);
+    letter-spacing: 1px;
+    color: rgba(255,255,255,0.55);
+    background: rgba(255,255,255,0.06);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    white-space: nowrap;
+  }
+  .oc-card thead th:first-child { border-radius: 8px 0 0 0; }
+  .oc-card thead th:last-child  { border-radius: 0 8px 0 0; }
+  .oc-card tbody td {
+    text-align: center; padding: 5px 8px;
+    white-space: nowrap;
+  }
+  .oc-card tbody tr:not(:last-child) td {
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .oc-card tbody tr:nth-child(even) td {
+    background: rgba(255,255,255,0.02);
+  }
+  .oc-card tbody tr:last-child td { border-bottom: none; }
+  .oc-card .badge {
+    display: inline-block; padding: 2px 11px;
+    border-radius: 12px; font-size: clamp(10px, 0.5vw, 12px);
+    background: rgba(255,255,255,0.07);
+    color: rgba(255,255,255,0.6);
+  }
+  .oc-card .badge.on  { background: rgba(0,200,150,0.18); color: #5aecc0; }
+  .oc-card .badge.off { background: rgba(255,180,50,0.16); color: #eec84a; }
+  .oc-card .check { color: #5aecc0; font-size: clamp(12px, 0.65vw, 16px); }
+  .oc-card .oc-conclusion {
+    margin-top: 8px; padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,0.05);
+    text-align: center;
+  }
+  .oc-card .oc-conclusion p {
+    font-size: clamp(11px, 0.55vw, 13px);
+    line-height: 1.6; color: rgba(255,255,255,0.55);
+    letter-spacing: 1px;
+  }
+  .oc-card .oc-conclusion strong {
+    color: rgba(255,255,255,0.75); font-weight: 500;
+  }
+
+  /* ========== IMC 内存频率变化 ========== */
+  .imc-card {
+    padding: 10px 16px;
+    flex-shrink: 0;
+  }
+  .imc-card .imc-title {
+    text-align: center;
+    font-size: clamp(12px, 0.65vw, 15px);
+    font-weight: 500; letter-spacing: 3px;
+    color: rgba(255,255,255,0.45);
+    margin-bottom: 6px;
+  }
+  .imc-card table {
+    width: 100%; border-collapse: separate; border-spacing: 0;
+    font-size: clamp(11px, 0.6vw, 14px);
+    color: rgba(255,255,255,0.85);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .imc-card thead th {
+    text-align: center; padding: 6px 8px;
+    font-weight: 500; font-size: clamp(10px, 0.55vw, 13px);
+    letter-spacing: 1px;
+    color: rgba(255,255,255,0.55);
+    background: rgba(255,255,255,0.06);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    white-space: nowrap;
+  }
+  .imc-card thead th:first-child { border-radius: 8px 0 0 0; }
+  .imc-card thead th:last-child  { border-radius: 0 8px 0 0; }
+  .imc-card tbody td {
+    text-align: center; padding: 5px 8px;
+    white-space: nowrap;
+  }
+  .imc-card tbody tr:not(:last-child) td {
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .imc-card tbody tr:nth-child(even) td {
+    background: rgba(255,255,255,0.02);
+  }
+  .imc-card tbody tr:last-child td { border-bottom: none; }
+  .imc-pass { color: #5aecc0; font-weight: 500; }
+  .imc-fail { color: #ff6b6b; font-weight: 500; }
+  .imc-note {
+    color: rgba(255,255,255,0.55);
+    font-size: clamp(10px, 0.5vw, 12px);
+  }
+
+  /* ========== 底部行：CPU图片 + MemTest 并排 ========== */
+  .bottom-row {
+    display: flex;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+  }
+  .bottom-row .r-card {
+    flex: 1;
+    aspect-ratio: 4 / 3;
+    display: flex; flex-direction: column;
+  }
+
+  /* ========== CPU 图片卡片 ========== */
+  .cpu-card .cpu-title {
+    text-align: center;
+    font-size: clamp(11px, 0.55vw, 13px);
+    font-weight: 500; letter-spacing: 2px;
+    color: rgba(255,255,255,0.4);
+    padding: 8px 10px 0;
+    flex-shrink: 0;
+  }
+  .cpu-card .cpu-img-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 8px 8px;
+    overflow: hidden;
+  }
+  .cpu-card .cpu-img-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 6px;
+  }
+
+  /* ========== MemTest86 终端卡片 ========== */
+  .memtest-card .memtest-header {
+    text-align: center;
+    font-size: clamp(11px, 0.55vw, 13px);
+    font-weight: 500; letter-spacing: 2px;
+    color: rgba(100,255,150,0.5);
+    padding: 8px 10px 0;
+    flex-shrink: 0;
+    font-family: 'Courier New', monospace;
+  }
+  .memtest-card .memtest-screen {
+    flex: 1;
+    margin: 5px 8px 8px;
+    border-radius: 6px;
+    position: relative;
+    overflow: hidden;
+    background: #0a0e0a;
+    border: 1px solid rgba(50,200,100,0.15);
+    box-shadow: inset 0 0 20px rgba(0,50,0,0.2);
+  }
+  /* 缩放容器：完整 MemTest86 界面，通过 transform:scale 适配卡片 */
+  .mt-wrapper {
+    position: absolute;
+    top: 0; left: 0;
+    width: 1100px;
+    height: 750px;
+    transform-origin: top left;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-weight: bold;
+    color: #FFFFFF;
+  }
+  /* CRT 扫描线 */
+  .mt-wrapper::after {
+    content: '';
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: repeating-linear-gradient(
+      0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px,
+      rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none; z-index: 10;
+  }
+  .mt-banner {
+    background: #00AA00; color: #fff;
+    display: flex; justify-content: space-between;
+    padding: 2px 10px; margin-bottom: 12px;
+    font-size: 22px; line-height: 1.4;
+  }
+  .mt-grid {
+    display: grid;
+    grid-template-columns: 55% 45%;
+    margin-bottom: 8px;
+    font-size: 20px; line-height: 1.3;
+  }
+  .mt-label { display: inline-block; width: 110px; color: #fff; }
+  .mt-cyan { color: #00FFFF; }
+  .mt-yellow { color: #FFFF55; }
+  .mt-green { color: #00AA00; }
+  .mt-progress-row {
+    display: flex; white-space: pre;
+    margin-bottom: 2px; font-size: 20px;
+  }
+  .mt-prog-hash-pass { color: #00AA00; letter-spacing: -1px; }
+  .mt-prog-hash-test { color: #00FFFF; letter-spacing: -1px; }
+  .mt-separator {
+    border-bottom: 2px dashed #444;
+    margin: 12px 0; width: 100%;
+  }
+  .mt-cpu-area {
+    display: grid;
+    grid-template-columns: 60% 40%;
+    font-size: 19px; line-height: 1.3;
+  }
+  .mt-stat-line {
+    display: flex; gap: 40px;
+    margin: 12px 0; font-size: 20px;
+  }
+  .mt-error-count { color: #FF5555; font-size: 24px; }
+  .mt-log-area { font-size: 19px; }
+  .mt-error-msg {
+    color: #FF5555; margin-top: 8px; word-spacing: 5px;
+  }
+  .mt-bottom-bar {
+    position: absolute;
+    bottom: 24px; left: 24px; right: 24px;
+    background: #BBB; color: #000;
+    padding: 2px 10px; font-size: 20px;
+  }
+  .mt-cursor {
+    display: inline-block;
+    width: 12px; height: 22px;
+    background: #000; margin-left: 5px;
+    animation: mt-blink 0.8s infinite;
+    vertical-align: middle;
+  }
+  @keyframes mt-blink {
+    50% { opacity: 0; }
+  }
+
+  @media (max-width: 800px) {
+    .headline, .right-col { display: none; }
+    body::after {
+      content: '请使用横屏设备或更大屏幕查看';
+      position: fixed; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      color: #e0f0f8; font-size: 16px; text-align: center;
+      padding: 20px 24px;
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(10px); border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.1); z-index: 20;
+      font-weight: 300; letter-spacing: 4px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<div class="light-overlay"></div>
+
+<div class="scene-3d" id="scene3d">
+  <div class="perspective-wrapper">
+
+  <div class="headline" id="headline">
+    <div class="headline-main" id="headlineMain">
+第二颗是 <span class="char-hl-blue">i7 14700KF</span>，<br>
+      设置非常<span class="char-hl-green">保守</span>的 CPU 核心电压使用了一年。<br>
+      CPU 核心体质没有缩，<br>
+      但在内存超频 <span class="char-hl-yellow">8000MT/s</span> 后，<br>
+      内存控制器的 <span class="char-hl-red">B 通道</span>体质下降了。
+    </div>
+  </div>
+
+  <div class="right-col" id="rightCol">
+
+    <!-- ===== OC 超频记录 ===== -->
+    <div class="r-card oc-card">
+      <div class="oc-title">CPU 超频稳定性记录</div>
+      <table>
+        <thead>
+          <tr>
+            <th>时间点</th><th>设定频率</th><th>核心电压</th>
+            <th>超线程</th><th>R15 30轮</th><th>R24 过测</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>2025.02</td><td>5.3 GHz</td><td>1.25 V</td><td><span class="badge on">开</span></td><td class="check">&#10003;</td><td class="check">&#10003;</td></tr>
+          <tr><td>2025.02</td><td>5.4 GHz</td><td>1.29 V</td><td><span class="badge on">开</span></td><td class="check">&#10003;</td><td class="check">&#10003;</td></tr>
+          <tr><td>2025.08</td><td>5.6 GHz</td><td>1.29 V</td><td><span class="badge off">关</span></td><td class="check">&#10003;</td><td class="check">&#10003;</td></tr>
+          <tr><td>2026.04</td><td>5.4 GHz</td><td>1.29 V</td><td><span class="badge on">开</span></td><td class="check">&#10003;</td><td class="check">&#10003;</td></tr>
+          <tr><td>2026.04</td><td>5.6 GHz</td><td>1.29 V</td><td><span class="badge off">关</span></td><td class="check">&#10003;</td><td class="check">&#10003;</td></tr>
+        </tbody>
+      </table>
+      <div class="oc-conclusion">
+        <p><strong>结论：</strong>核心体质在一年内未出现可测量的衰减</p>
+      </div>
+    </div>
+
+    <!-- ===== IMC 内存频率变化 ===== -->
+    <div class="r-card imc-card">
+      <div class="imc-title">IMC 内存频率变化</div>
+      <table>
+        <thead>
+          <tr>
+            <th>时间</th><th>频率 / 时序</th><th>测试结果</th><th>备注</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>2025年7月</td><td>8000 C36</td><td><span class="imc-pass">✅ 轻松过测</span></td><td class="imc-note">IMC 体质正常</td></tr>
+          <tr><td>2026年10月</td><td>8000 C36</td><td><span class="imc-fail">❌ 无法过测</span></td><td class="imc-note">原有时序状态无法通过</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ===== 底部行：CPU 图片 + MemTest86 ===== -->
+    <div class="bottom-row">
+
+      <!-- CPU 图片卡片 -->
+      <div class="r-card cpu-card">
+        <div class="cpu-title">Intel Core i7-14700KF</div>
+        <div class="cpu-img-wrap">
+          <img src="14700KF.jpg" alt="Intel Core i7-14700KF">
+        </div>
+      </div>
+
+      <!-- MemTest86 终端 — 完整界面缩放适配 -->
+      <div class="r-card memtest-card">
+        <div class="memtest-header">MemTest86 Pro 10.5</div>
+        <div class="memtest-screen" id="memtestScreen">
+          <div class="mt-wrapper" id="mtWrapper">
+            <div class="mt-banner">
+              <span>PassMark MemTest86 V11.2 Pro</span>
+              <span>Intel Core i7-14700KF</span>
+            </div>
+            <div class="mt-grid">
+              <div>
+                <div><span class="mt-label">Clk/Temp:</span> 3455 MHz / <span class="mt-yellow">42C</span></div>
+                <div><span class="mt-label">L1 Cache:</span> 80 KB  691.4 GB/s</div>
+                <div><span class="mt-label">L2 Cache:</span> 2 MB   142.3 GB/s</div>
+                <div><span class="mt-label">L3 Cache:</span> 33 MB  60.0 GB/s</div>
+                <div><span class="mt-label">Memory:</span> 31.8 GB  37.4 GB/s</div>
+              </div>
+              <div>
+                <div class="mt-progress-row">Pass  <span class="mt-yellow" id="mtPassPct">64%</span> <span class="mt-prog-hash-pass" id="mtPassBar">###################</span></div>
+                <div class="mt-progress-row">Test  <span class="mt-yellow" id="mtTestPct">87%</span> <span class="mt-prog-hash-test" id="mtTestBar">#############################</span></div>
+                <div style="font-size:20px">Test 9 [Modulo 20, random pattern]</div>
+                <div style="font-size:20px">Address : 0x100000000 - 0x87FFD0000</div>
+                <div style="font-size:20px">Pattern : 0x5EB38F7A  RAM Temp : 43C</div>
+              </div>
+            </div>
+            <div style="font-size:20px;margin-bottom:8px">RAM Config: DDR5 8000MT/s / x2 Channel / Asgard</div>
+            <div class="mt-separator"></div>
+            <div class="mt-cpu-area">
+              <div>
+                <div>CPU:   0123456789ABCDEFGHIJ</div>
+                <div id="mtCpuState">State: \-/\-\\\\/-||-/||---</div>
+              </div>
+              <div style="border-left:2px solid #444;padding-left:20px">
+                <div>CPUs Found:   20</div>
+                <div>CPUs Started: 20  CPUs Active: 20</div>
+              </div>
+            </div>
+            <div class="mt-separator"></div>
+            <div class="mt-stat-line">
+              <span id="mtTimer">Time:  1:08:52</span>
+              <span>AddrMode: 64-bit</span>
+              <span>Pass: 3 / 4</span>
+              <span class="mt-error-count">Errors:   1</span>
+            </div>
+            <div class="mt-log-area">
+              <div>Finished pass #1 (of 4) (Total errors: 0, ECC errors: 0)</div>
+              <div>Finished pass #2 (of 4) (Total errors: 0, ECC errors: 0)</div>
+              <div class="mt-error-msg">
+                &gt;Test: 8 Addr: 3D6DADE8C/B1 Expected: 5F417D53 Actual: 5F417DD3 CPU: 2
+              </div>
+            </div>
+            <div class="mt-bottom-bar">
+              (ESC)/(c)onfiguration<span class="mt-cursor"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  </div>
+</div>
+
+<script>
+(function() {
+  var pageVisible = true;
+  document.addEventListener('visibilitychange', function() {
+    pageVisible = !document.hidden;
+  });
+  const bgCanvas = document.getElementById('bgCanvas');
+  const ctx = bgCanvas.getContext('2d');
+  let bw, bh;
+  function resizeBg() { bw = bgCanvas.width = innerWidth; bh = bgCanvas.height = innerHeight; }
+  resizeBg();
+  var resizeTimer;
+  addEventListener('resize', function() {
+    if (resizeTimer) cancelAnimationFrame(resizeTimer);
+    resizeTimer = requestAnimationFrame(resizeBg);
+  });
+
+  const rays = [];
+  for (let i = 0; i < 6; i++) rays.push({
+    x: Math.random() * bw, y: Math.random() * bh * 0.5,
+    angle: (Math.random() - 0.5) * 0.3 - 0.1,
+    len: Math.random() * 500 + 300,
+    width: Math.random() * 100 + 50,
+    alpha: Math.random() * 0.02 + 0.008,
+    speed: (Math.random() - 0.5) * 0.0004,
+  });
+
+  function drawBg(_t) {
+    ctx.clearRect(0, 0, bw, bh);
+    const g = ctx.createLinearGradient(0, 0, bw * 0.7, bh);
+    g.addColorStop(0, '#060f1a'); g.addColorStop(0.5, '#0a181d'); g.addColorStop(1, '#060d15');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, bw, bh);
+    var _dt = _t;
+    for (var ri = 0; ri < rays.length; ri++) {
+      var r = rays[ri];
+      r.x += r.speed * 20;
+      if (r.x > bw + 300) r.x = -300;
+      if (r.x < -300) r.x = bw + 300;
+      r.angle += Math.sin(_dt * 0.00008 + r.x * 0.005) * 0.0005;
+      const x1 = r.x, y1 = r.y;
+      const x2 = r.x + Math.cos(r.angle) * r.len, y2 = r.y + Math.sin(r.angle) * r.len;
+      const rg = ctx.createLinearGradient(x1, y1, x2, y2);
+      rg.addColorStop(0, `rgba(130,200,235,${r.alpha * 2})`);
+      rg.addColorStop(0.3, `rgba(100,180,215,${r.alpha})`);
+      rg.addColorStop(1, 'rgba(80,150,180,0)');
+      ctx.beginPath();
+      ctx.moveTo(x1 - r.width / 2, y1);
+      ctx.lineTo(x2 - r.width, y2);
+      ctx.lineTo(x2 + r.width, y2);
+      ctx.lineTo(x1 + r.width / 2, y1);
+      ctx.closePath();
+      ctx.fillStyle = rg; ctx.fill();
+    }
+  }
+
+  const hl = document.getElementById('headline');
+  const ocCard = document.querySelector('.oc-card');
+  const imcCard = document.querySelector('.imc-card');
+  const cpuCard = document.querySelector('.cpu-card');
+  const mtCard = document.querySelector('.memtest-card');
+  let mx = 0, my = 0, tx = 0, ty = 0;
+
+  // 为每张卡片注入第二层边框 overlay
+  document.querySelectorAll('.r-card').forEach(function(c) {
+    var o = document.createElement('span');
+    o.className = 'glass-overlay';
+    c.appendChild(o);
+  });
+
+  // 实时鼠标坐标（像素级，用于弹性位移）
+  var gx = 0, gy = 0;
+
+  // 缓存卡片 rect，避免每帧 getBoundingClientRect 触发强制布局
+  var cardRects = {};
+  function updateCardRects() {
+    cardRects.oc = ocCard ? ocCard.getBoundingClientRect() : null;
+    cardRects.imc = imcCard ? imcCard.getBoundingClientRect() : null;
+    cardRects.cpu = cpuCard ? cpuCard.getBoundingClientRect() : null;
+    cardRects.mt = mtCard ? mtCard.getBoundingClientRect() : null;
+  }
+  updateCardRects();
+  addEventListener('resize', function() { updateCardRects(); });
+
+  addEventListener('mousemove', function(e) {
+    tx = (e.clientX / innerWidth) * 2 - 1;
+    ty = (e.clientY / innerHeight) * 2 - 1;
+    gx = e.clientX; gy = e.clientY;
+  });
+  addEventListener('touchstart', function(e) { var t = e.touches[0]; tx = (t.clientX / innerWidth) * 2 - 1; ty = (t.clientY / innerHeight) * 2 - 1; gx = t.clientX; gy = t.clientY; }, { passive: true });
+  addEventListener('touchmove', function(e) { var t = e.touches[0]; tx = (t.clientX / innerWidth) * 2 - 1; ty = (t.clientY / innerHeight) * 2 - 1; gx = t.clientX; gy = t.clientY; }, { passive: true });
+  addEventListener('touchend', function() { tx = 0; ty = 0; });
+  addEventListener('mouseleave', function() { tx = 0; ty = 0; });
+
+  function anim(now) {
+    if (!pageVisible) { requestAnimationFrame(anim); return; }
+    var _t = now || performance.now();
+    drawBg(_t);
+    mx += (tx - mx) * 0.05;
+    my += (ty - my) * 0.05;
+
+    // 计算每张卡片的实时 CSS 变量 + 弹性位移
+    function updateCard(card, key, baseRotY, ampRotY, ampRotX, zShift) {
+      if (!card) return;
+      var rect = cardRects[key];
+      var cx = rect.left + rect.width / 2;
+      var cy = rect.top + rect.height / 2;
+      // 卡片归一化鼠标偏移 (-1 ~ 1)
+      var ox = rect.width ? (gx - cx) / (rect.width / 2) : 0;
+      var oy = rect.height ? (gy - cy) / (rect.height / 2) : 0;
+      // 钳制
+      if (ox > 1) ox = 1; if (ox < -1) ox = -1;
+      if (oy > 1) oy = 1; if (oy < -1) oy = -1;
+
+      // 液态边框 CSS 变量 — 角度 + 亮点位置随鼠标偏移
+      var angle = 135 + ox * 25 + oy * 15;
+      var p1 = 30 + oy * 12;
+      var p2 = 55 + oy * 16;
+      var a1 = 0.05 + Math.abs(ox) * 0.06 + Math.abs(oy) * 0.02;
+      var a2 = 0.18 + Math.abs(ox) * 0.10 + Math.abs(oy) * 0.04;
+      card.style.setProperty('--ga', angle + 'deg');
+      card.style.setProperty('--g1a', Math.round(a1 * 1000) / 1000);
+      card.style.setProperty('--g1p', Math.round(p1) + '%');
+      card.style.setProperty('--g2a', Math.round(a2 * 1000) / 1000);
+      card.style.setProperty('--g2p', Math.round(p2) + '%');
+
+      // 弹性位移 — 卡片朝鼠标方向轻微移动
+      var elx = ox * 3;
+      var ely = oy * 2;
+      var transZ = zShift ? ' translateZ(' + zShift + 'px)' : '';
+      card.style.transform =
+        'rotateY(' + (baseRotY + mx * ampRotY) + 'deg) rotateX(' + (-my * ampRotX) + 'deg) translate(' + elx + 'px, ' + ely + 'px)' + transZ;
+    }
+
+    // 左侧标题
+    hl.style.transform = 'rotateY(' + (6 + mx * 7) + 'deg) rotateX(' + (-my * 4) + 'deg)';
+
+    // 各卡片不同参数
+    updateCard(ocCard, 'oc', -4, 9, 6, 0);
+    updateCard(imcCard, 'imc', -2, 6, 3, 0);
+    updateCard(cpuCard, 'cpu', -5, 10, 7, 10);
+    updateCard(mtCard, 'mt', -3, 5, 4, -5);
+
+    requestAnimationFrame(anim);
+  }
+  anim();
+
+  // ===== MemTest86 小电视动画 =====
+  (function() {
+    // 缩放适配：将 1100×750 的完整界面缩放到卡片容器
+    function scaleMT() {
+      var s = document.getElementById('memtestScreen');
+      var w = document.getElementById('mtWrapper');
+      if (!s || !w) return;
+      var sc = Math.min(s.clientWidth / 1100, s.clientHeight / 750);
+      w.style.transform = 'scale(' + sc + ')';
+    }
+    scaleMT();
+    addEventListener('resize', scaleMT);
+
+    // 计时器
+    var mtSec = 52, mtMin = 8, mtHr = 1;
+    var mtTimerId = setInterval(function() {
+      if (!pageVisible) return;
+      mtSec++; if (mtSec >= 60) { mtSec = 0; mtMin++; }
+      if (mtMin >= 60) { mtMin = 0; mtHr++; }
+      var el = document.getElementById('mtTimer');
+      if (el) el.textContent = 'Time:  ' + mtHr + ':' + (mtMin < 10 ? '0' : '') + mtMin + ':' + (mtSec < 10 ? '0' : '') + mtSec;
+    }, 1000);
+
+    // CPU 状态闪烁
+    var mtCpuId = setInterval(function() {
+      if (!pageVisible) return;
+      var el = document.getElementById('mtCpuState');
+      if (!el) return;
+      var sym = ['\\','-','/','|'];
+      var t = 'State: ';
+      for (var i = 0; i < 20; i++) t += sym[Math.random() * 4 | 0];
+      el.textContent = t;
+    }, 200);
+
+    // 进度条增长
+    var mtTP = 87;
+    var mtProgId = setInterval(function() {
+      if (!pageVisible) return;
+      if (Math.random() > 0.7) {
+        mtTP = mtTP >= 100 ? 0 : mtTP + 1;
+        var p = document.getElementById('mtTestPct');
+        var b = document.getElementById('mtTestBar');
+        if (p) p.textContent = mtTP + '%';
+        if (b) b.textContent = Array(((mtTP / 3) | 0) + 1).join('#');
+      }
+    }, 3000);
+  })();
+
+})();
+</script>
+</body>
+</html>
